@@ -73,7 +73,7 @@ function Home({ onStart }: { onStart: (m: Mode) => void }) {
         <div className="field">
           <span>Players</span>
           <div className="seg">
-            {[3, 4, 5, 6].map((n) => (
+            {[2, 3, 4, 5, 6].map((n) => (
               <button key={n} className={players === n ? 'on' : ''} onClick={() => setPlayers(n)}>{n}</button>
             ))}
           </div>

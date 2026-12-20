@@ -99,3 +99,24 @@ select, input {
   .ship-view { flex: none; height: 46dvh; }
   .panel { width: 100%; flex: 1; border-left: 0; border-top: 1px solid #2d3e63; min-height: 0; }
 }
+.event-bar { padding: 10px 14px; background: #3a2c12; border-bottom: 1px solid #2d3e63; display: flex; flex-direction: column; gap: 2px; }
+.event-bar .eyebrow { margin: 0; }
+.event-bar .small { margin: 0; }
+.q-chip { min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid #1f5c5c; background: #1f5c5c; color: var(--cream); font-size: 0.9rem; }
+.q-chip.tally { background: #8a5a12; border-color: #8a5a12; }
+.q-chip.on { outline: 3px solid var(--brass); outline-offset: 1px; }
+.q-chip:disabled { opacity: 1; cursor: default; }
+.question { font-family: 'Bodoni Moda', Georgia, serif; font-style: italic; margin: 8px 0; }
+.action.reward { border: 1px dashed var(--brass); }
+.card-traits { font-size: 0.72rem; font-weight: 600; color: #1f5c5c; }
+h4.sub { margin: 12px 0 6px; color: var(--brass); font-size: 0.9rem; }
+h4.sub:first-child { margin-top: 0; }
+.note-traits { display: block; font-size: 0.75rem; opacity: 0.7; text-transform: capitalize; }
+.note-row .mine { margin-left: auto; }
+.accuse-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; max-height: 50vh; overflow-y: auto; }
+.room-tag { font-weight: 500; opacity: 0.7; }
+.pawn-picker { gap: 6px; }
+.pawn-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border-radius: 18px; font-size: 0.85rem; }
+.pawn-chip .dot { width: 10px; height: 10px; }
+.pawn-chip .room-tag { font-size: 0.75rem; }
+.pawn-chip.on { outline: 3px solid var(--brass); outline-offset: 1px; }

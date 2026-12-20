@@ -1,14 +1,15 @@
 import { Canvas, useThree } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import { useEffect, useMemo, useState } from 'react';
+import { Character } from './Characters';
 import {
   CONNECTIONS, DECKS, ROOMS, ROOM_BY_ID, SUSPECTS,
-  type RoomId, type SuspectId, hidingInRoom,
+  type RoomId, type SuspectId,
 } from '../game/data';
 
 const ROOM_W = 3;
 const ROOM_D = 2.4;
-const ROOM_H = 0.7;
+const ROOM_H = 0.35;
 const GAP = 0.25;
 const DECK_GAP = 2.1;
 
@@ -31,8 +32,11 @@ interface ShipProps {
   pawns: Record<SuspectId, RoomId>;
   currentRoom?: RoomId;
   reachable: Set<RoomId>;
-  mySuspect?: SuspectId;
+  /** The character picked to move: ringed on the board. */
+  selected?: SuspectId | null;
   onRoomClick: (room: RoomId) => void;
+  /** Tapping a pawn picks it to move. */
+  onPawnClick?: (suspect: SuspectId) => void;
 }
 
 function Room({ id, highlight, current, onClick }: { id: RoomId; highlight: boolean; current: boolean; onClick: () => void }) {
@@ -59,34 +63,30 @@ function Room({ id, highlight, current, onClick }: { id: RoomId; highlight: bool
       {labelReady && <Html position={[0, ROOM_H + 0.05, -ROOM_D / 2 + 0.15]} center distanceFactor={9} zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
         <div className={`room-label${current ? ' current' : ''}${highlight ? ' reach' : ''}`}>
           {room.name}
-          {hidingInRoom(id) && <span className="room-tag"> 🔍</span>}
           {id === 'pursers' && <span className="room-tag"> 📒</span>}
+          {room.link === 'lift' && <span className="room-tag" title="Lift"> ⇕ lift</span>}
+          {(room.link === 'fore' || room.link === 'aft') && <span className="room-tag" title="Stairs"> ⇅ stairs</span>}
         </div>
       </Html>}
     </group>
   );
 }
 
-function Pawn({ suspect, room, index, mine }: { suspect: SuspectId; room: RoomId; index: number; mine: boolean }) {
+function Pawn({ suspect, room, index, mine, onClick }: { suspect: SuspectId; room: RoomId; index: number; mine: boolean; onClick?: () => void }) {
   const [x, y] = roomPosition(room);
-  const s = SUSPECTS.find((p) => p.id === suspect)!;
-  const col = index % 3;
-  const row = Math.floor(index / 3);
-  const px = x + (col - 1) * 0.7;
-  const pz = 0.3 + row * 0.6;
+  // Up to 4 pawns a row; front rows first so they stay visible.
+  const col = index % 4;
+  const row = Math.floor(index / 4);
+  const px = x + (col - 1.5) * 0.7;
+  const pz = [0.5, -0.1, -0.7, 1.0][row % 4];
   return (
     <group position={[px, y + ROOM_H, pz]}>
-      <mesh position={[0, 0.28, 0]} castShadow>
-        <cylinderGeometry args={[0.13, 0.22, 0.56, 20]} />
-        <meshStandardMaterial color={s.color} />
-      </mesh>
-      <mesh position={[0, 0.66, 0]} castShadow>
-        <sphereGeometry args={[0.16, 20, 16]} />
-        <meshStandardMaterial color={s.color} />
-      </mesh>
+      <group scale={1.5} onClick={onClick && ((e) => { e.stopPropagation(); onClick(); })}>
+        <Character suspect={suspect} />
+      </group>
       {mine && (
         <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.26, 0.34, 32]} />
+          <ringGeometry args={[0.32, 0.4, 32]} />
           <meshBasicMaterial color={BRASS} />
         </mesh>
       )}
@@ -105,7 +105,7 @@ function Links() {
         const len = Math.hypot(top - bottom, 1.2);
         const angle = Math.atan2(top - bottom, 1.2);
         return (
-          <mesh key={`${c.a}-${c.b}`} position={[ax, (top + bottom) / 2 + ROOM_H / 2, ROOM_D / 2 + 0.35]} rotation={[angle, 0, 0]}>
+          <mesh key={`${c.a}-${c.b}`} position={[ax, (top + bottom) / 2 + ROOM_H / 2, -ROOM_D / 2 - 0.1]} rotation={[-angle, 0, 0]}>
             <boxGeometry args={[0.6, 0.06, len]} />
             <meshStandardMaterial color={BRASS} />
           </mesh>
@@ -130,7 +130,7 @@ function Hull() {
     <group>
       {DECKS.map((d) => (
         <mesh key={d.id} position={[0, d.level * DECK_GAP - 0.06, 0]} receiveShadow>
-          <boxGeometry args={[length, 0.12, ROOM_D + 1.4]} />
+          <boxGeometry args={[length, 0.12, ROOM_D + 0.5]} />
           <meshStandardMaterial color={d.level === 0 ? '#2b3a5c' : '#22304f'} />
         </mesh>
       ))}
@@ -165,7 +165,7 @@ function CameraFit() {
   return null;
 }
 
-export function Ship3D({ pawns, currentRoom, reachable, mySuspect, onRoomClick }: ShipProps) {
+export function Ship3D({ pawns, currentRoom, reachable, selected, onRoomClick, onPawnClick }: ShipProps) {
   const pawnsByRoom = useMemo(() => {
     const m = new Map<RoomId, SuspectId[]>();
     for (const s of SUSPECTS) {
@@ -194,7 +194,7 @@ export function Ship3D({ pawns, currentRoom, reachable, mySuspect, onRoomClick }
           />
         ))}
         {[...pawnsByRoom.entries()].flatMap(([room, list]) =>
-          list.map((s, i) => <Pawn key={s} suspect={s} room={room} index={i} mine={s === mySuspect} />),
+          list.map((s, i) => <Pawn key={s} suspect={s} room={room} index={i} mine={s === selected} onClick={onPawnClick && (() => onPawnClick(s))} />),
         )}
       </group>
       <OrbitControls enablePan={false} minDistance={7} maxDistance={36} maxPolarAngle={Math.PI / 2.05} target={[0, 0.8, 0]} />
