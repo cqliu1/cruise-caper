@@ -1,5 +1,5 @@
 // Chibi pawns that match the suspect portraits on the cards (colours from the card canvas).
-import type { ReactNode } from 'react';
+import { Children, isValidElement, type ReactNode } from 'react';
 import type { SuspectId } from '../game/data';
 
 const INK = '#1C1A17';
@@ -85,10 +85,30 @@ function NeckRing({ color, r = 0.105, tube = 0.03, y = BODY_H - 0.01, metal = 0 
   );
 }
 
+/** Heads are drawn larger than they are modelled and sit right on the shoulders, with no neck showing. */
+const HEAD_SCALE = 1.3;
+const HEAD_SINK = 0.06;
+const BIG_HEAD_Y = BODY_H + HEAD_R * HEAD_SCALE - HEAD_SINK;
+
+/** Wraps a character: the Body stays as modelled; everything else (face, hair, hats) is the head, scaled about its centre. */
+function Model({ children }: { children: ReactNode }) {
+  const body: ReactNode[] = [];
+  const head: ReactNode[] = [];
+  Children.forEach(children, (c) => (isValidElement(c) && c.type === Body ? body : head).push(c));
+  return (
+    <group>
+      {body}
+      <group position={[0, BIG_HEAD_Y, 0]} scale={HEAD_SCALE}>
+        <group position={[0, -HEAD_Y, 0]}>{head}</group>
+      </group>
+    </group>
+  );
+}
+
 function Ashworth() {
   const hair = '#C9C4BC';
   return (
-    <group>
+    <Model>
       <Body color="#7A2E3A">
         {/* skin neckline and gold chain with the sapphire pendant */}
         <Ball p={[0, BODY_H - 0.04, 0.06]} s={[0.075, 0.05, 0.05]} color="#F0D2BC" />
@@ -108,13 +128,13 @@ function Ashworth() {
         ))}
         <Ball p={[0, 0.02, 0.012]} r={0.013} color="#2B4C8C" rough={0.1} />
       </group>
-    </group>
+    </Model>
   );
 }
 
 function Whitcombe() {
   return (
-    <group>
+    <Model>
       <Body color="#1C2B4A">
         {/* white shirt V, black tie, gold epaulettes */}
         <Ball p={[0, BODY_H - 0.05, 0.08]} s={[0.05, 0.06, 0.035]} color={WHITE} />
@@ -146,14 +166,14 @@ function Whitcombe() {
         </mesh>
         <Ball p={[0, 0.01, 0.19]} s={[0.025, 0.022, 0.01]} color={GOLD} metal={0.8} rough={0.3} />
       </group>
-    </group>
+    </Model>
   );
 }
 
 function Delacroix() {
   const hair = INK;
   return (
-    <group>
+    <Model>
       <Body color="#3B2E5A">
         <Ball p={[0, BODY_H - 0.035, 0.05]} s={[0.08, 0.05, 0.06]} color="#C68B6A" />
         {/* pearls */}
@@ -182,13 +202,13 @@ function Delacroix() {
         })}
         <Ball p={[0, 0, 0.02]} r={0.018} color="#E3C27E" />
       </group>
-    </group>
+    </Model>
   );
 }
 
 function ORourke() {
   return (
-    <group>
+    <Model>
       <Body color="#3E5C7A">
         {/* overall straps with brass buttons */}
         {[-1, 1].map((x) => (
@@ -217,14 +237,14 @@ function ORourke() {
         <cylinderGeometry args={[0.16, 0.16, 0.015, 24, 1, false, -Math.PI / 2, Math.PI]} />
         <M color="#47413A" />
       </mesh>
-    </group>
+    </Model>
   );
 }
 
 function Hale() {
   const hair = '#D8B46A';
   return (
-    <group>
+    <Model>
       <Body color="#1F2D4F">
         {/* white blouse collar and gold brooch */}
         <Ball p={[0, BODY_H - 0.04, 0.07]} s={[0.07, 0.06, 0.05]} color={WHITE} />
@@ -251,13 +271,13 @@ function Hale() {
         <cylinderGeometry args={[0.01, 0.01, 0.16, 8]} />
         <M color={GOLD} />
       </mesh>
-    </group>
+    </Model>
   );
 }
 
 function Mulligan() {
   return (
-    <group>
+    <Model>
       <Body color="#5C5A3A">
         {/* patch on the jacket */}
         <mesh position={[-0.1, BODY_H * 0.4, 0.14]} rotation={[-0.25, -0.45, 0.15]}>
@@ -285,7 +305,7 @@ function Mulligan() {
         <cylinderGeometry args={[0.15, 0.15, 0.015, 24, 1, false, -Math.PI / 2, Math.PI]} />
         <M color="#5A3F28" />
       </mesh>
-    </group>
+    </Model>
   );
 }
 
@@ -319,7 +339,7 @@ function Buttons({ xs, ys, z = 0.15 }: { xs: number[]; ys: number[]; z?: number 
 function Clementine() {
   const hair = '#E3C27E';
   return (
-    <group>
+    <Model>
       <Body color="#F4F1EA">
         {/* navy sailor collar and red tie */}
         <mesh position={[0, BODY_H - 0.03, 0.02]} rotation={[0.2, 0, 0]}>
@@ -345,14 +365,14 @@ function Clementine() {
         ))}
         <Ball p={[0, 0, 0.01]} r={0.018} color="#D9787A" />
       </group>
-    </group>
+    </Model>
   );
 }
 
 function Pickering() {
   const hair = '#7A4A2A';
   return (
-    <group>
+    <Model>
       <Body color="#1F2D4F">
         <Buttons xs={[0]} ys={[BODY_H * 0.75, BODY_H * 0.5, BODY_H * 0.25]} />
       </Body>
@@ -361,13 +381,13 @@ function Pickering() {
       {/* pigtails */}
       {[-1, 1].map((x) => <Ball key={x} p={[x * 0.2, HEAD_Y - 0.08, 0]} s={[0.045, 0.09, 0.045]} rot={[0, 0, x * 0.25]} color={hair} />)}
       <Pillbox />
-    </group>
+    </Model>
   );
 }
 
 function Cobb() {
   return (
-    <group>
+    <Model>
       <Body color="#A3202E">
         <Buttons xs={[-0.04, 0.04]} ys={[BODY_H * 0.72, BODY_H * 0.42]} />
       </Body>
@@ -378,13 +398,13 @@ function Cobb() {
         <Ball key={i} p={[x, HEAD_Y - 0.035 - (i % 2) * 0.012, 0.165]} r={0.006} color="#C0652F" />
       ))}
       <Pillbox />
-    </group>
+    </Model>
   );
 }
 
 function Kingsley() {
   return (
-    <group>
+    <Model>
       <Body color="#8C6A48">
         {/* white shirt and red bow tie */}
         <Ball p={[0, BODY_H - 0.05, 0.08]} s={[0.05, 0.06, 0.035]} color={WHITE} />
@@ -416,14 +436,14 @@ function Kingsley() {
           <M color={WHITE} />
         </mesh>
       </group>
-    </group>
+    </Model>
   );
 }
 
 function Pruitt() {
   const hair = '#C9C4BC';
   return (
-    <group>
+    <Model>
       <Body color="#1C1A17">
         <NeckRing color={WHITE} tube={0.025} />
         <Ball p={[0, BODY_H - 0.04, 0.08]} s={[0.07, 0.045, 0.04]} color={WHITE} />
@@ -436,14 +456,14 @@ function Pruitt() {
         <torusGeometry args={[0.13, 0.025, 8, 24, Math.PI]} />
         <M color="#FFFFFF" rough={0.5} />
       </mesh>
-    </group>
+    </Model>
   );
 }
 
 function Fairfax() {
   const white = '#E8E4DC';
   return (
-    <group>
+    <Model>
       <Body color="#8F1720">
         <Ball p={[0, BODY_H - 0.03, 0.07]} s={[0.06, 0.045, 0.04]} color={WHITE} />
         {[-1, 1].map((x) => (
@@ -465,7 +485,7 @@ function Fairfax() {
         <torusGeometry args={[0.05, 0.007, 8, 24]} />
         <M color={GOLD} metal={0.8} rough={0.3} />
       </mesh>
-    </group>
+    </Model>
   );
 }
 
