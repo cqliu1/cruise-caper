@@ -1,6 +1,6 @@
 # Cruise Caper
 
-A deduction game for 2 to 6 players aboard the MS Batory. Find who stole the Lucky Star Sapphires and where they are hidden. Plays in any PC or phone browser and installs as an app (PWA).
+A deduction game for 2 to 6 players aboard the MS Batory. Find who stole the Lucky Star Sapphires. Plays in any PC or phone browser and installs as an app (PWA).
 
 ## Play locally
 
