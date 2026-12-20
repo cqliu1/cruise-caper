@@ -311,12 +311,12 @@ function Mulligan() {
 
 
 /** Small red pillbox hat with a gold band, worn by the bell staff. */
-function Pillbox() {
+function Pillbox({ color = '#A3202E' }: { color?: string }) {
   return (
     <group position={[0.03, HEAD_Y + 0.205, 0.0]} rotation={[-0.1, 0, 0.15]}>
       <mesh castShadow>
         <cylinderGeometry args={[0.085, 0.09, 0.08, 20]} />
-        <M color="#A3202E" />
+        <M color={color} />
       </mesh>
       <mesh position={[0, -0.015, 0]}>
         <cylinderGeometry args={[0.092, 0.092, 0.018, 20]} />
@@ -397,7 +397,8 @@ function Cobb() {
       {[-0.11, -0.085, 0.085, 0.11].map((x, i) => (
         <Ball key={i} p={[x, HEAD_Y - 0.035 - (i % 2) * 0.012, 0.165]} r={0.006} color="#C0652F" />
       ))}
-      <Pillbox />
+      {/* navy cap with his red jacket (Daisy wears the opposite) */}
+      <Pillbox color="#1F2D4F" />
     </Model>
   );
 }
