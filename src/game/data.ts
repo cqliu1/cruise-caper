@@ -90,7 +90,7 @@ export interface Suspect {
 /** Turn order follows this list: Lady Ashworth goes first. */
 export const SUSPECTS: Suspect[] = [
   { id: 'ashworth', name: 'Lady Evangeline Ashworth', title: 'Countess', start: 'suite', alibi: 'I was at the ballroom all evening, dancing with the Captain.', alibiRoom: 'ballroom', color: '#8e3b8a' },
-  { id: 'whitcombe', name: 'Archibald Whitcombe', title: "Second Officer", start: 'bridge', alibi: 'I was on watch on the bridge. Ask the helmsman.', alibiRoom: 'bridge', color: '#2f5fa8' },
+  { id: 'whitcombe', name: 'Archibald Whitcombe', title: "Ship's Second Officer", start: 'bridge', alibi: 'I was on watch on the bridge. Ask the helmsman.', alibiRoom: 'bridge', color: '#2f5fa8' },
   { id: 'delacroix', name: 'Vivienne Delacroix', title: 'Jazz Singer', start: 'promenade', alibi: 'I was rehearsing in the Smoking Room until midnight.', alibiRoom: 'smoking', color: '#c0392b' },
   { id: 'orourke', name: "Patrick O'Rourke", title: 'Engineer', start: 'engine', alibi: 'I was below with the boilers. Nobody comes down there at night.', alibiRoom: 'engine', color: '#3a7d44' },
   { id: 'hale', name: 'Winifred Hale', title: "Purser's Assistant", start: 'pursers', alibi: "I was balancing the safe ledger. I've got the figures to prove it.", alibiRoom: 'pursers', color: '#e0b020' },
