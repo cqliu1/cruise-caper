@@ -1,117 +1,255 @@
 import type { Game, Ctx } from 'boardgame.io';
 import { INVALID_MOVE } from 'boardgame.io/core';
 import {
-  type CardId, type HidingId, type RoomId, type SuspectId,
-  SUSPECTS, HIDING_PLACES, HIDING_BY_ID, SUSPECT_BY_ID, LEDGER_ROOM, STEPS_PER_TURN,
-  alibiSuspectInRoom, cardName, distancesFrom, hidingInRoom,
+  type EventId, type QCard, type RoomId, type SuspectId, type Trait,
+  SUSPECTS, SUSPECT_BY_ID, EVENTS, EVENT_BY_ID, ROOM_BY_ID, QUESTION_DECK, QUESTION_BY_KIND,
+  LEDGER_ROOM, STEPS_PER_TURN, BANK_SIZE, MAX_QUESTIONS,
+  countMatching, qKind, questionText, routesFrom,
 } from './data';
 
 export interface PlayerState {
-  suspect: SuspectId;
-  hand: CardId[];
-  /** Out of the running after a wrong accusation. */
+  /** The pawn this player moves as their detective. */
+  pawn: SuspectId;
+  /** Character cards. None of them is a thief. */
+  hand: SuspectId[];
+  questions: QCard[];
   eliminated: boolean;
   accused: boolean;
-  /** Room you acted in last; you must leave it before acting there again. */
-  blockedRoom: RoomId | null;
-  /** Clues only this player can see. */
+  /** Power Cut: skip the next Move step. */
+  skipMove: boolean;
+  /** Whom this player questioned on their last turn. They can't be questioned back by that player right away. */
+  lastAsked: string | null;
+  /** Cards seen privately through the safe ledger. */
   clues: string[];
 }
 
-export interface PendingSearch {
+export interface AskRecord {
   asker: string;
-  responder: string;
-  suspect: SuspectId;
-  hiding: HidingId;
+  target: string;
+  traits: Trait[];
+  tally: boolean;
+  answer: number | boolean;
 }
+
+/** A choice someone has to make before play goes on. */
+export type Task =
+  | { kind: 'swap'; player: string } // Lost Passenger List
+  | { kind: 'inspectTarget'; player: string } // Captain's Inspection: pick a player
+  | { kind: 'inspectCard'; player: string; asker: string } // that player picks a card
+  | { kind: 'discard'; player: string }; // more than 5 question cards at end of turn
 
 export interface CruiseCaperState {
   players: Record<string, PlayerState>;
-  /** Where every suspect pawn is, claimed or not. */
+  /** Where all 13 pawns are. */
   pawns: Record<SuspectId, RoomId>;
-  /** The sealed envelope. Hidden from everyone until the game ends. */
-  envelope: { suspect: SuspectId; hiding: HidingId } | null;
+  /** The sealed envelope: 1 thief, or 3 in a two-player game. Hidden until the game ends. */
+  envelope: SuspectId[] | null;
+  thiefCount: number;
+  questionDeck: QCard[];
+  bank: QCard[];
+  questionDiscard: QCard[];
+  eventDeck: EventId[];
+  event: EventId;
+  round: number;
+  lastPos: number;
+  // This turn
   stepsLeft: number;
-  acted: boolean;
-  pending: PendingSearch | null;
+  startRoom: RoomId | null;
+  rodeLift: boolean;
+  collected: boolean;
+  investigated: boolean;
+  task: Task | null;
+  /** Character cards shown face up to everyone (Captain's Inspection). */
+  faceUp: { card: SuspectId; by: string }[];
+  asks: AskRecord[];
   log: string[];
 }
 
 export interface GameOver {
   winner?: string;
-  solution: { suspect: SuspectId; hiding: HidingId };
+  solution: SuspectId[];
 }
 
 type Args = { G: CruiseCaperState; ctx: Ctx; playerID: string; events: any; random: any };
 
-const playerName = (G: CruiseCaperState, id: string) => SUSPECT_BY_ID[G.players[id].suspect].name;
+export const pawnName = (G: CruiseCaperState, id: string) => SUSPECT_BY_ID[G.players[id].pawn].name;
+const myRoom = (G: CruiseCaperState, id: string) => G.pawns[G.players[id].pawn];
 
-/** Seats after `from`, clockwise, not including `from`. */
-function seatsAfter(ctx: Ctx, from: string): string[] {
-  const order = ctx.playOrder;
-  const i = order.indexOf(from);
-  return [...order.slice(i + 1), ...order.slice(0, i)];
+export function moveRules(G: CruiseCaperState) {
+  return { noStairs: G.event === 'stairwell', noLift: G.event === 'powercut' };
 }
 
-function myRoom(G: CruiseCaperState, playerID: string): RoomId {
-  return G.pawns[G.players[playerID].suspect];
+/** Has this player's move met the current event's reward condition? */
+export function rewardMet(G: CruiseCaperState, playerID: string): boolean {
+  const room = myRoom(G, playerID);
+  const deck = ROOM_BY_ID[room].deck;
+  const others = SUSPECTS.filter((s) => s.id !== G.players[playerID].pawn && G.pawns[s.id] === room);
+  switch (G.event) {
+    case 'powercut': return deck === 'main';
+    case 'purser': return room === 'library' || room === 'smoking';
+    case 'firedrill': return G.startRoom !== null && ROOM_BY_ID[G.startRoom].deck === 'upper' && deck !== 'upper';
+    case 'stairwell': return G.rodeLift;
+    case 'lostlist': return others.some((s) => s.role === 'passenger');
+    case 'inspection': return others.some((s) => s.role === 'crew');
+  }
 }
 
-function canAct(G: CruiseCaperState, playerID: string): boolean {
-  const p = G.players[playerID];
-  return !G.acted && !G.pending && !p.eliminated && p.blockedRoom !== myRoom(G, playerID);
+export const ledgerOpen = (G: CruiseCaperState, playerID: string) => myRoom(G, playerID) === LEDGER_ROOM && G.event !== 'purser';
+
+/** Players `asker` may question now. */
+export function askable(G: CruiseCaperState, ctx: Ctx, asker: string): string[] {
+  return ctx.playOrder.filter((id) => {
+    if (id === asker) return false;
+    if (ctx.numPlayers > 2 && G.players[id].lastAsked === asker) return false;
+    return true;
+  });
 }
 
-function finishAction(G: CruiseCaperState, playerID: string) {
-  G.acted = true;
-  G.stepsLeft = 0;
-  G.players[playerID].blockedRoom = myRoom(G, playerID);
+function drawQuestion(G: CruiseCaperState, random: any): QCard | undefined {
+  if (G.questionDeck.length === 0 && G.questionDiscard.length > 0) {
+    G.questionDeck = random.Shuffle(G.questionDiscard);
+    G.questionDiscard = [];
+  }
+  return G.questionDeck.shift();
 }
+
+function refillBank(G: CruiseCaperState, random: any) {
+  while (G.bank.length < BANK_SIZE) {
+    const c = drawQuestion(G, random);
+    if (!c) break;
+    G.bank.push(c);
+  }
+}
+
+
+/** Turn up the next event and apply its effect. */
+function turnUpEvent(G: CruiseCaperState, ctx: Ctx, random: any, first: string) {
+  if (G.eventDeck.length === 0) G.eventDeck = random.Shuffle(EVENTS.map((e) => e.id));
+  G.event = G.eventDeck.shift()!;
+  const e = EVENT_BY_ID[G.event];
+  G.log.push(`New event: ${e.name}. ${e.effect} Reward: take a question card if you ${e.reward}.`);
+  switch (G.event) {
+    case 'powercut':
+      for (const p of Object.values(G.players)) if (ROOM_BY_ID[G.pawns[p.pawn]].deck === 'lower') p.skipMove = true;
+      break;
+    case 'firedrill':
+      for (const p of Object.values(G.players)) if (ROOM_BY_ID[G.pawns[p.pawn]].deck !== 'upper') G.pawns[p.pawn] = 'ballroom';
+      break;
+    case 'lostlist':
+      G.task = { kind: 'swap', player: first };
+      break;
+    case 'inspection':
+      G.task = { kind: 'inspectTarget', player: first };
+      break;
+  }
+}
+
+function showFaceUp(G: CruiseCaperState, seat: string, card: SuspectId) {
+  G.faceUp.push({ card, by: seat });
+  G.log.push(`${pawnName(G, seat)}'s player placed ${SUSPECT_BY_ID[card].name} face up. They are not the thief.`);
+}
+
+/** Captain's Inspection: the named player shows one card that isn't already face up. */
+function startInspection(G: CruiseCaperState, events: any, asker: string, target: string) {
+  const options = G.players[target].hand.filter((c) => !G.faceUp.some((f) => f.card === c));
+  if (options.length === 0) {
+    G.log.push(`${pawnName(G, target)}'s player has no card left to show.`);
+    G.task = null;
+  } else if (options.length === 1) {
+    showFaceUp(G, target, options[0]);
+    G.task = null;
+  } else {
+    G.task = { kind: 'inspectCard', player: target, asker };
+    events.setActivePlayers({ value: { [target]: 'inspect' } });
+  }
+}
+
+function beginTurn(G: CruiseCaperState, ctx: Ctx) {
+  const p = G.players[ctx.currentPlayer];
+  G.stepsLeft = STEPS_PER_TURN;
+  if (p.skipMove) {
+    G.stepsLeft = 0;
+    p.skipMove = false;
+    G.log.push(`${pawnName(G, ctx.currentPlayer)} is stuck in the dark and can’t move this turn.`);
+  }
+  G.startRoom = myRoom(G, ctx.currentPlayer);
+  G.rodeLift = false;
+  G.collected = false;
+  G.investigated = false;
+}
+
+const busy = (G: CruiseCaperState) => G.task !== null;
 
 export const CruiseCaper: Game<CruiseCaperState> = {
   name: 'cruise-caper',
-  minPlayers: 3,
+  minPlayers: 2,
   maxPlayers: 6,
 
   setup: ({ ctx, random }) => {
-    const suspects = random.Shuffle(SUSPECTS.map((s) => s.id));
-    const hidings = random.Shuffle(HIDING_PLACES.map((h) => h.id));
-    const envelope = { suspect: suspects[0], hiding: hidings[0] };
-    const deck: CardId[] = random.Shuffle([...suspects.slice(1), ...hidings.slice(1)]);
+    const thiefCount = ctx.numPlayers === 2 ? 3 : 1;
+    const cards = random.Shuffle(SUSPECTS.map((s) => s.id));
+    const envelope = cards.slice(0, thiefCount);
+    const rest = cards.slice(thiefCount);
 
     const players: Record<string, PlayerState> = {};
     ctx.playOrder.forEach((id, i) => {
       players[id] = {
-        suspect: SUSPECTS[i].id,
+        pawn: SUSPECTS[i].id,
         hand: [],
+        questions: [],
         eliminated: false,
         accused: false,
-        blockedRoom: null,
+        skipMove: false,
+        lastAsked: null,
         clues: [],
       };
     });
-    deck.forEach((card, i) => {
-      players[ctx.playOrder[i % ctx.numPlayers]].hand.push(card);
-    });
+    rest.forEach((card, i) => players[ctx.playOrder[i % ctx.numPlayers]].hand.push(card));
 
-    const pawns = Object.fromEntries(SUSPECTS.map((s) => [s.id, s.start])) as Record<SuspectId, RoomId>;
+    const questionDeck: QCard[] = random.Shuffle([...QUESTION_DECK]);
+    for (let k = 0; k < 2; k++) for (const id of ctx.playOrder) players[id].questions.push(questionDeck.shift()!);
+    const bank = questionDeck.splice(0, BANK_SIZE);
 
-    return {
+    const G: CruiseCaperState = {
       players,
-      pawns,
+      pawns: Object.fromEntries(SUSPECTS.map((s) => [s.id, s.start])) as Record<SuspectId, RoomId>,
       envelope,
+      thiefCount,
+      questionDeck,
+      bank,
+      questionDiscard: [],
+      eventDeck: random.Shuffle(EVENTS.map((e) => e.id)),
+      event: 'powercut',
+      round: 1,
+      lastPos: -1,
       stepsLeft: STEPS_PER_TURN,
-      acted: false,
-      pending: null,
-      log: ['The Lucky Star Sapphires are gone from the purser’s safe. The envelope is sealed.'],
+      startRoom: null,
+      rodeLift: false,
+      collected: false,
+      investigated: false,
+      task: null,
+      faceUp: [],
+      asks: [],
+      log: [
+        thiefCount === 1
+          ? 'The Lucky Star Sapphires are gone from the purser’s safe. One thief is sealed in the envelope.'
+          : 'The Lucky Star Sapphires are gone from the purser’s safe. Three thieves worked together, and all three are sealed in the envelope.',
+      ],
     };
+    turnUpEvent(G, ctx, random, ctx.playOrder[0]);
+    return G;
   },
 
   turn: {
-    onBegin: ({ G }) => {
-      G.stepsLeft = STEPS_PER_TURN;
-      G.acted = false;
-      G.pending = null;
+    onBegin: ({ G, ctx, random }) => {
+      // A new round starts when play wraps around: the first player turns up a new event.
+      if (G.lastPos >= 0 && ctx.playOrderPos <= G.lastPos) {
+        G.round += 1;
+        turnUpEvent(G, ctx, random, ctx.currentPlayer);
+      }
+      G.lastPos = ctx.playOrderPos;
+      G.players[ctx.currentPlayer].lastAsked = null;
+      beginTurn(G, ctx);
     },
     order: {
       first: () => 0,
@@ -124,18 +262,16 @@ export const CruiseCaper: Game<CruiseCaperState> = {
       },
     },
     stages: {
-      respond: {
+      inspect: {
         moves: {
-          showCard: {
-            move: ({ G, playerID, events }: Args, card: CardId) => {
-              const p = G.pending;
-              if (!p || p.responder !== playerID) return INVALID_MOVE;
-              if (card !== p.suspect && card !== p.hiding) return INVALID_MOVE;
-              if (!G.players[playerID].hand.includes(card)) return INVALID_MOVE;
-              G.players[p.asker].clues.push(`${playerName(G, playerID)} showed you ${cardName(card)}.`);
-              G.players[playerID].clues.push(`You showed ${cardName(card)} to ${playerName(G, p.asker)}.`);
-              G.log.push(`${playerName(G, playerID)} showed ${playerName(G, p.asker)} a card.`);
-              G.pending = null;
+          /** Captain's Inspection: show one of your character cards face up to everyone. */
+          showFaceUp: {
+            move: ({ G, playerID, events }: Args, card: SuspectId) => {
+              const t = G.task;
+              if (!t || t.kind !== 'inspectCard' || t.player !== playerID) return INVALID_MOVE;
+              if (!G.players[playerID].hand.includes(card) || G.faceUp.some((f) => f.card === card)) return INVALID_MOVE;
+              showFaceUp(G, playerID, card);
+              G.task = null;
               events.endStage();
             },
             client: false,
@@ -146,111 +282,153 @@ export const CruiseCaper: Game<CruiseCaperState> = {
   },
 
   moves: {
+    /** Lost Passenger List: the first player swaps two pawns. */
+    swapPawns: {
+      move: ({ G, playerID }: Args, a: SuspectId, b: SuspectId) => {
+        if (G.task?.kind !== 'swap' || G.task.player !== playerID || a === b) return INVALID_MOVE;
+        if (!SUSPECT_BY_ID[a] || !SUSPECT_BY_ID[b]) return INVALID_MOVE;
+        [G.pawns[a], G.pawns[b]] = [G.pawns[b], G.pawns[a]];
+        G.log.push(`${pawnName(G, playerID)} swapped ${SUSPECT_BY_ID[a].name} and ${SUSPECT_BY_ID[b].name}.`);
+        G.task = null;
+        G.startRoom = myRoom(G, playerID);
+      },
+      client: false,
+    },
+
+    /** Captain's Inspection: the first player names a player. */
+    inspect: {
+      move: ({ G, playerID, events }: Args, target: string) => {
+        if (G.task?.kind !== 'inspectTarget' || G.task.player !== playerID) return INVALID_MOVE;
+        if (target === playerID || !G.players[target]) return INVALID_MOVE;
+        G.log.push(`${pawnName(G, playerID)} called ${pawnName(G, target)}'s player for inspection.`);
+        startInspection(G, events, playerID, target);
+      },
+      client: false,
+    },
+
     /** Move your pawn to any room within your remaining steps. */
     move: ({ G, playerID }: Args, to: RoomId) => {
       const p = G.players[playerID];
-      if (p.eliminated || G.acted || G.pending) return INVALID_MOVE;
-      const from = myRoom(G, playerID);
-      const d = distancesFrom(from)[to];
-      if (d === undefined || d === 0 || d > G.stepsLeft) return INVALID_MOVE;
-      G.stepsLeft -= d;
-      G.pawns[p.suspect] = to;
-      if (p.blockedRoom && p.blockedRoom !== to) p.blockedRoom = null;
+      if (p.eliminated || busy(G) || G.collected || G.investigated) return INVALID_MOVE;
+      const route = routesFrom(myRoom(G, playerID), moveRules(G))[to];
+      if (!route || route.steps === 0 || route.steps > G.stepsLeft) return INVALID_MOVE;
+      G.stepsLeft -= route.steps;
+      G.rodeLift ||= route.lift;
+      G.pawns[p.pawn] = to;
     },
 
-    search: {
-      move: ({ G, ctx, playerID, events }: Args, suspect: SuspectId, hiding: HidingId) => {
-        if (!canAct(G, playerID)) return INVALID_MOVE;
-        const room = myRoom(G, playerID);
-        if (hidingInRoom(room)?.id !== hiding || !SUSPECT_BY_ID[suspect]) return INVALID_MOVE;
-
-        // Call the named suspect's pawn into this room.
-        G.pawns[suspect] = room;
-        for (const other of Object.values(G.players)) {
-          if (other.suspect === suspect) other.blockedRoom = null;
-        }
-        G.log.push(`${playerName(G, playerID)} searched: “${SUSPECT_BY_ID[suspect].name} hid the sapphires in the ${HIDING_BY_ID[hiding].name}.”`);
-        finishAction(G, playerID);
-
-        for (const seat of seatsAfter(ctx, playerID)) {
-          const held = G.players[seat].hand.filter((c) => c === suspect || c === hiding);
-          if (held.length === 0) continue;
-          if (held.length === 1) {
-            G.players[playerID].clues.push(`${playerName(G, seat)} showed you ${cardName(held[0])}.`);
-            G.players[seat].clues.push(`You showed ${cardName(held[0])} to ${playerName(G, playerID)}.`);
-            G.log.push(`${playerName(G, seat)} showed ${playerName(G, playerID)} a card.`);
-          } else {
-            G.pending = { asker: playerID, responder: seat, suspect, hiding };
-            events.setActivePlayers({ value: { [seat]: 'respond' } });
-          }
-          return;
-        }
-        G.players[playerID].clues.push(
-          `Nobody could show ${SUSPECT_BY_ID[suspect].name} or the ${HIDING_BY_ID[hiding].name}. Each is in your hand or in the envelope.`,
-        );
-        G.log.push('Nobody could show a card.');
+    /** Take a question card from the bank (index) or the deck ('deck') if your move met the event's reward. */
+    collect: {
+      move: ({ G, playerID, random }: Args, from: number | 'deck') => {
+        if (G.players[playerID].eliminated || busy(G) || G.collected || G.investigated || !rewardMet(G, playerID)) return INVALID_MOVE;
+        let card: QCard | undefined;
+        if (from === 'deck') card = drawQuestion(G, random);
+        else card = G.bank.splice(from, 1)[0];
+        if (!card) return INVALID_MOVE;
+        G.players[playerID].questions.push(card);
+        G.collected = true;
+        G.stepsLeft = 0;
+        G.log.push(`${pawnName(G, playerID)} earned a question card${from === 'deck' ? ' from the deck' : `: ${QUESTION_BY_KIND[qKind(card)].name}`}.`);
       },
       client: false,
     },
 
-    checkAlibi: {
-      move: ({ G, ctx, playerID }: Args) => {
-        if (!canAct(G, playerID)) return INVALID_MOVE;
-        const suspect = alibiSuspectInRoom(myRoom(G, playerID));
-        if (!suspect) return INVALID_MOVE;
-        finishAction(G, playerID);
-        G.log.push(`${playerName(G, playerID)} checked ${suspect.name}’s alibi.`);
-        for (const seat of seatsAfter(ctx, playerID)) {
-          if (G.players[seat].hand.includes(suspect.id)) {
-            G.players[playerID].clues.push(`${playerName(G, seat)} confirmed ${suspect.name}’s alibi (holds the card).`);
-            G.players[seat].clues.push(`You showed ${suspect.name} to ${playerName(G, playerID)}.`);
-            return;
+    /**
+     * Ask one player one question with the question cards you play.
+     * With no question cards, pass an empty list: the top card of the deck is drawn and played for you.
+     */
+    ask: {
+      move: ({ G, ctx, playerID, random }: Args, target: string, cards: QCard[]) => {
+        const me = G.players[playerID];
+        if (me.eliminated || busy(G) || G.investigated) return INVALID_MOVE;
+        if (!askable(G, ctx, playerID).includes(target)) return INVALID_MOVE;
+        let played = cards;
+        if (played.length === 0) {
+          if (me.questions.length > 0) return INVALID_MOVE;
+          let c = drawQuestion(G, random);
+          while (c && qKind(c) === 'tally') {
+            G.questionDiscard.push(c);
+            c = drawQuestion(G, random);
           }
+          if (!c) return INVALID_MOVE;
+          played = [c];
+        } else {
+          if (new Set(played).size !== played.length || !played.every((c) => me.questions.includes(c))) return INVALID_MOVE;
         }
-        G.players[playerID].clues.push(`Nobody could vouch for ${suspect.name}. They are in your hand or they are the thief.`);
+        const tally = played.some((c) => qKind(c) === 'tally');
+        const traits = [...new Set(played.map(qKind).filter((k) => k !== 'tally'))] as Trait[];
+        if (traits.length === 0) return INVALID_MOVE; // a Tally can't be played alone
+
+        const n = countMatching(G.players[target].hand, traits);
+        const answer = tally ? n : n > 0;
+        G.asks.push({ asker: playerID, target, traits, tally, answer });
+        G.log.push(`${pawnName(G, playerID)} asked ${pawnName(G, target)}: “${questionText(traits, tally)}” ${tally ? n : n > 0 ? 'Yes.' : 'No.'}`);
+        me.questions = me.questions.filter((c) => !played.includes(c));
+        G.questionDiscard.push(...played);
+        me.lastAsked = target;
+        G.investigated = true;
+        G.collected = true;
+        G.stepsLeft = 0;
       },
       client: false,
     },
 
+    /** Instead of asking: in the Purser's Office, look at a random card from another player's hand. */
     inspectLedger: {
       move: ({ G, playerID, random }: Args, target: string) => {
-        if (!canAct(G, playerID) || myRoom(G, playerID) !== LEDGER_ROOM) return INVALID_MOVE;
+        if (G.players[playerID].eliminated || busy(G) || G.investigated || !ledgerOpen(G, playerID)) return INVALID_MOVE;
         if (target === playerID || !G.players[target]) return INVALID_MOVE;
-        finishAction(G, playerID);
-        G.log.push(`${playerName(G, playerID)} inspected the safe ledger against ${playerName(G, target)}.`);
+        G.investigated = true;
+        G.collected = true;
+        G.stepsLeft = 0;
+        G.log.push(`${pawnName(G, playerID)} inspected the safe ledger against ${pawnName(G, target)}'s player.`);
         const hand = G.players[target].hand;
         if (hand.length === 0) {
-          G.players[playerID].clues.push(`${playerName(G, target)} has no cards.`);
+          G.players[playerID].clues.push(`${pawnName(G, target)}'s player has no cards.`);
           return;
         }
         const card = hand[random.Die(hand.length) - 1];
-        G.players[playerID].clues.push(`The ledger shows ${playerName(G, target)} holds ${cardName(card)}.`);
-        G.players[target].clues.push(`${playerName(G, playerID)} saw ${cardName(card)} in your hand via the ledger.`);
+        G.players[playerID].clues.push(`The ledger shows ${pawnName(G, target)}'s player holds ${SUSPECT_BY_ID[card].name}.`);
+        G.players[target].clues.push(`${pawnName(G, playerID)}'s player saw ${SUSPECT_BY_ID[card].name} in your hand via the ledger.`);
       },
       client: false,
     },
 
-    /** Once per game, from anywhere. Ends your turn. */
+    /** Once per game: name the thief (all three with two players). */
     accuse: {
-      move: ({ G, playerID, events }: Args, suspect: SuspectId, hiding: HidingId) => {
+      move: ({ G, playerID, events }: Args, names: SuspectId[]) => {
         const p = G.players[playerID];
-        if (p.eliminated || p.accused || G.pending || !G.envelope) return INVALID_MOVE;
+        if (p.eliminated || p.accused || busy(G) || !G.envelope) return INVALID_MOVE;
+        if (names.length !== G.thiefCount || new Set(names).size !== names.length) return INVALID_MOVE;
         p.accused = true;
-        G.log.push(`${playerName(G, playerID)} accused ${SUSPECT_BY_ID[suspect].name}, the ${HIDING_BY_ID[hiding].name}.`);
-        if (G.envelope.suspect === suspect && G.envelope.hiding === hiding) {
-          G.log.push(`Correct! ${playerName(G, playerID)} recovered the Lucky Star Sapphires.`);
+        G.log.push(`${pawnName(G, playerID)} accused ${names.map((n) => SUSPECT_BY_ID[n].name).join(', ')}.`);
+        const right = names.every((n) => G.envelope!.includes(n));
+        if (right) {
+          G.log.push(`Correct! ${pawnName(G, playerID)} caught the ${G.thiefCount === 1 ? 'thief' : 'thieves'} and recovered the Lucky Star Sapphires.`);
         } else {
           p.eliminated = true;
-          G.log.push(`Wrong. ${playerName(G, playerID)} is out of the running.`);
+          G.log.push(`Wrong. ${pawnName(G, playerID)} is out of the running.`);
           events.endTurn();
         }
       },
       client: false,
     },
 
-    endTurn: ({ G, events }: Args) => {
-      if (G.pending) return INVALID_MOVE;
-      events.endTurn();
+    /** End your turn. With more than 5 question cards, name the ones to discard. */
+    endTurn: {
+      move: ({ G, playerID, events, random }: Args, discard: QCard[] = []) => {
+        if (busy(G)) return INVALID_MOVE;
+        const me = G.players[playerID];
+        const extra = me.questions.length - MAX_QUESTIONS;
+        if (extra > 0) {
+          if (discard.length !== extra || !discard.every((c) => me.questions.includes(c))) return INVALID_MOVE;
+          me.questions = me.questions.filter((c) => !discard.includes(c));
+          G.questionDiscard.push(...discard);
+        }
+        refillBank(G, random);
+        events.endTurn();
+      },
+      client: false,
     },
   },
 
@@ -260,16 +438,29 @@ export const CruiseCaper: Game<CruiseCaperState> = {
       const p = G.players[id];
       if (p.accused && !p.eliminated) return { winner: id, solution: G.envelope };
     }
-    if (ctx.playOrder.every((id) => G.players[id].eliminated)) return { solution: G.envelope };
+    const standing = ctx.playOrder.filter((id) => !G.players[id].eliminated);
+    if (standing.length === 0) return { solution: G.envelope };
+    if (standing.length === 1 && ctx.numPlayers > 1 && ctx.playOrder.some((id) => G.players[id].eliminated)) {
+      return { winner: standing[0], solution: G.envelope };
+    }
     return undefined;
   },
 
-  /** Hide other players' hands and clues, and the envelope, from each player. */
+  /** Hide other players' hands, question cards and clues, the decks and the envelope. */
   playerView: ({ G, ctx, playerID }) => {
     const players: Record<string, PlayerState> = {};
     for (const [id, p] of Object.entries(G.players)) {
-      players[id] = id === playerID ? p : { ...p, hand: p.hand.map(() => 'hidden' as CardId), clues: [] };
+      players[id] =
+        id === playerID
+          ? p
+          : { ...p, hand: p.hand.map((c) => (G.faceUp.some((f) => f.card === c) ? c : ('hidden' as SuspectId))), questions: p.questions.map(() => 'hidden'), clues: [] };
     }
-    return { ...G, players, envelope: ctx.gameover ? G.envelope : null };
+    return {
+      ...G,
+      players,
+      envelope: ctx.gameover ? G.envelope : null,
+      questionDeck: G.questionDeck.map(() => 'hidden'),
+      eventDeck: G.eventDeck.map(() => 'powercut' as EventId),
+    };
   },
 };

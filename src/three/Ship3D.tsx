@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Character } from './Characters';
 import {
   CONNECTIONS, DECKS, ROOMS, ROOM_BY_ID, SUSPECTS,
-  type RoomId, type SuspectId, hidingInRoom,
+  type RoomId, type SuspectId,
 } from '../game/data';
 
 const ROOM_W = 3;
@@ -60,8 +60,9 @@ function Room({ id, highlight, current, onClick }: { id: RoomId; highlight: bool
       {labelReady && <Html position={[0, ROOM_H + 0.05, -ROOM_D / 2 + 0.15]} center distanceFactor={9} zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
         <div className={`room-label${current ? ' current' : ''}${highlight ? ' reach' : ''}`}>
           {room.name}
-          {hidingInRoom(id) && <span className="room-tag"> 🔍</span>}
           {id === 'pursers' && <span className="room-tag"> 📒</span>}
+          {room.link === 'lift' && <span className="room-tag" title="Lift"> ⇕ lift</span>}
+          {(room.link === 'fore' || room.link === 'aft') && <span className="room-tag" title="Stairs"> ⇅ stairs</span>}
         </div>
       </Html>}
     </group>
@@ -70,10 +71,11 @@ function Room({ id, highlight, current, onClick }: { id: RoomId; highlight: bool
 
 function Pawn({ suspect, room, index, mine }: { suspect: SuspectId; room: RoomId; index: number; mine: boolean }) {
   const [x, y] = roomPosition(room);
-  const col = index % 3;
-  const row = Math.floor(index / 3);
-  const px = x + (col - 1) * 0.85;
-  const pz = 0.45 + row * 0.55;
+  // Up to 4 pawns a row; front rows first so they stay visible.
+  const col = index % 4;
+  const row = Math.floor(index / 4);
+  const px = x + (col - 1.5) * 0.7;
+  const pz = [0.5, -0.1, -0.7, 1.0][row % 4];
   return (
     <group position={[px, y + ROOM_H, pz]}>
       <group scale={1.5}>
@@ -100,7 +102,7 @@ function Links() {
         const len = Math.hypot(top - bottom, 1.2);
         const angle = Math.atan2(top - bottom, 1.2);
         return (
-          <mesh key={`${c.a}-${c.b}`} position={[ax, (top + bottom) / 2 + ROOM_H / 2, ROOM_D / 2 + 0.35]} rotation={[angle, 0, 0]}>
+          <mesh key={`${c.a}-${c.b}`} position={[ax, (top + bottom) / 2 + ROOM_H / 2, -ROOM_D / 2 - 0.1]} rotation={[-angle, 0, 0]}>
             <boxGeometry args={[0.6, 0.06, len]} />
             <meshStandardMaterial color={BRASS} />
           </mesh>

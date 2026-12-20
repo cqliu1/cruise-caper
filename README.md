@@ -1,6 +1,6 @@
 # Cruise Caper
 
-A Clue-style deduction game for 3 to 6 players aboard the MS Batory. Find who stole the Lucky Star Sapphires and where they are hidden. Plays in any PC or phone browser and installs as an app (PWA).
+A deduction game for 2 to 6 players aboard the MS Batory. Find who stole the Lucky Star Sapphires and where they are hidden. Plays in any PC or phone browser and installs as an app (PWA).
 
 ## Play locally
 
@@ -45,14 +45,12 @@ npm test
 
 ## Rules in this build
 
-- 3 decks of 4 rooms.
-- Up to 3 steps a turn, moving to a neighbouring room.
-- Fore/aft stairs move one deck per step. The lift moves to any deck in one step.
-- The sealed envelope holds 1 suspect and 1 hiding place.
-- Actions: Search, Check an alibi, Inspect the safe ledger.
-- One accusation per player. A wrong accusation means that player is out.
-
-Not yet in this build: event cards.
+- 2 to 6 players. 13 characters, each with an age, sex and role (the ship's cats have no age, count as male and female, and are crew).
+- The sealed envelope holds 1 thief, or 3 thieves in a two-player game. The other character cards are dealt; none of them is a thief.
+- Each round turns up an event that changes the rules and says how to earn question cards.
+- On your turn: move up to 3 steps (stairs one deck per step, the lift any deck in one step), take a question card if you met the event's reward, then ask one player one question using the trait cards you play (add a Purser's Tally to ask "how many"), or inspect the safe ledger in the Purser's Office.
+- One accusation per player. Wrong means you're out; the last detective standing wins.
+- Add `?lineup` to the URL for a close-up of all 13 character pawns.
 
 ## Tech
 

@@ -86,7 +86,7 @@ function NeckRing({ color, r = 0.105, tube = 0.03, y = BODY_H - 0.01, metal = 0 
 }
 
 function Ashworth() {
-  const hair = '#5A2A22';
+  const hair = '#C9C4BC';
   return (
     <group>
       <Body color="#7A2E3A">
@@ -209,7 +209,7 @@ function ORourke() {
       </mesh>
       <Face skin="#D9A88A" lips="#8A5040" />
       {/* moustache and soot smudge */}
-      <Ball p={[0, HEAD_Y - 0.05, 0.19]} s={[0.06, 0.015, 0.02]} color="#4A3A2E" />
+      <Ball p={[0, HEAD_Y - 0.05, 0.19]} s={[0.06, 0.015, 0.02]} color="#C9C4BC" />
       <Ball p={[0.1, HEAD_Y - 0.02, 0.165]} s={[0.035, 0.02, 0.01]} rot={[0, 0.55, 0.2]} color="#8C8378" rough={1} />
       {/* flat cap with a forward brim */}
       <Dome r={HEAD_R + 0.02} cover={0.38} color="#5B5446" tilt={-0.15} s={[1.05, 0.75, 1.1]} y={HEAD_Y + 0.04} />
@@ -289,6 +289,229 @@ function Mulligan() {
   );
 }
 
+
+/** Small red pillbox hat with a gold band, worn by the bell staff. */
+function Pillbox() {
+  return (
+    <group position={[0.03, HEAD_Y + 0.205, 0.0]} rotation={[-0.1, 0, 0.15]}>
+      <mesh castShadow>
+        <cylinderGeometry args={[0.085, 0.09, 0.08, 20]} />
+        <M color="#A3202E" />
+      </mesh>
+      <mesh position={[0, -0.015, 0]}>
+        <cylinderGeometry args={[0.092, 0.092, 0.018, 20]} />
+        <M color={GOLD} metal={0.7} rough={0.35} />
+      </mesh>
+    </group>
+  );
+}
+
+function Buttons({ xs, ys, z = 0.15 }: { xs: number[]; ys: number[]; z?: number }) {
+  return (
+    <>
+      {xs.flatMap((x) => ys.map((y) => (
+        <Ball key={`${x}-${y}`} p={[x, y, z + (BODY_H - y) * -0.15]} r={0.014} color={GOLD} metal={0.7} rough={0.3} />
+      )))}
+    </>
+  );
+}
+
+function Clementine() {
+  const hair = '#E3C27E';
+  return (
+    <group>
+      <Body color="#F4F1EA">
+        {/* navy sailor collar and red tie */}
+        <mesh position={[0, BODY_H - 0.03, 0.02]} rotation={[0.2, 0, 0]}>
+          <cylinderGeometry args={[0.13, 0.16, 0.05, 24]} />
+          <M color="#1F2D4F" />
+        </mesh>
+        <mesh position={[0, BODY_H - 0.08, 0.135]} rotation={[0.3, 0, Math.PI]}>
+          <coneGeometry args={[0.03, 0.06, 3]} />
+          <M color="#A3202E" />
+        </mesh>
+      </Body>
+      <Face skin="#F2D7C4" lips="#C0566A" />
+      <Dome r={HEAD_R + 0.016} cover={0.5} color={hair} tilt={-0.45} />
+      {/* bunches */}
+      {[-1, 1].map((x) => <Ball key={x} p={[x * 0.2, HEAD_Y - 0.03, -0.02]} s={[0.06, 0.08, 0.06]} color={hair} />)}
+      {/* pink bow */}
+      <group position={[0.1, HEAD_Y + 0.16, 0.08]} rotation={[0, 0, -0.3]}>
+        {[-1, 1].map((x) => (
+          <mesh key={x} position={[x * 0.04, 0, 0]} rotation={[0, 0, x * Math.PI / 2]}>
+            <coneGeometry args={[0.035, 0.07, 12]} />
+            <M color="#F2A3A0" />
+          </mesh>
+        ))}
+        <Ball p={[0, 0, 0.01]} r={0.018} color="#D9787A" />
+      </group>
+    </group>
+  );
+}
+
+function Pickering() {
+  const hair = '#7A4A2A';
+  return (
+    <group>
+      <Body color="#1F2D4F">
+        <Buttons xs={[0]} ys={[BODY_H * 0.75, BODY_H * 0.5, BODY_H * 0.25]} />
+      </Body>
+      <Face skin="#F0CBB0" lips="#B5555A" />
+      <Dome r={HEAD_R + 0.014} cover={0.48} color={hair} tilt={-0.5} />
+      {/* pigtails */}
+      {[-1, 1].map((x) => <Ball key={x} p={[x * 0.2, HEAD_Y - 0.08, 0]} s={[0.045, 0.09, 0.045]} rot={[0, 0, x * 0.25]} color={hair} />)}
+      <Pillbox />
+    </group>
+  );
+}
+
+function Cobb() {
+  return (
+    <group>
+      <Body color="#A3202E">
+        <Buttons xs={[-0.04, 0.04]} ys={[BODY_H * 0.72, BODY_H * 0.42]} />
+      </Body>
+      <Face skin="#F2D7C4" lips="#B5555A" />
+      <Dome r={HEAD_R + 0.012} cover={0.42} color="#C0652F" tilt={-0.55} />
+      {/* freckles */}
+      {[-0.11, -0.085, 0.085, 0.11].map((x, i) => (
+        <Ball key={i} p={[x, HEAD_Y - 0.035 - (i % 2) * 0.012, 0.165]} r={0.006} color="#C0652F" />
+      ))}
+      <Pillbox />
+    </group>
+  );
+}
+
+function Kingsley() {
+  return (
+    <group>
+      <Body color="#8C6A48">
+        {/* white shirt and red bow tie */}
+        <Ball p={[0, BODY_H - 0.05, 0.08]} s={[0.05, 0.06, 0.035]} color={WHITE} />
+        {[-1, 1].map((x) => (
+          <mesh key={x} position={[x * 0.025, BODY_H - 0.025, 0.11]} rotation={[0, 0, x * Math.PI / 2]}>
+            <coneGeometry args={[0.02, 0.045, 8]} />
+            <M color="#A3202E" />
+          </mesh>
+        ))}
+      </Body>
+      <Face skin="#E8C4A8" lips="#A8645A" />
+      <Dome r={HEAD_R + 0.01} cover={0.4} color="#2A1E16" tilt={-0.6} />
+      {/* fedora with a black band and a press card */}
+      <group position={[0, HEAD_Y + 0.13, -0.01]} rotation={[-0.1, 0, 0.08]}>
+        <mesh position={[0, -0.02, 0]} castShadow>
+          <cylinderGeometry args={[0.3, 0.3, 0.015, 32]} />
+          <M color="#3A322C" />
+        </mesh>
+        <mesh position={[0, 0.05, 0]} castShadow>
+          <cylinderGeometry args={[0.15, 0.18, 0.13, 24]} />
+          <M color="#4A4038" />
+        </mesh>
+        <mesh position={[0, 0.0, 0]}>
+          <cylinderGeometry args={[0.182, 0.182, 0.03, 24]} />
+          <M color={INK} />
+        </mesh>
+        <mesh position={[0.1, 0.04, 0.15]} rotation={[0, 0.5, 0.1]}>
+          <boxGeometry args={[0.05, 0.06, 0.005]} />
+          <M color={WHITE} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+function Pruitt() {
+  const hair = '#C9C4BC';
+  return (
+    <group>
+      <Body color="#1C1A17">
+        <NeckRing color={WHITE} tube={0.025} />
+        <Ball p={[0, BODY_H - 0.04, 0.08]} s={[0.07, 0.045, 0.04]} color={WHITE} />
+      </Body>
+      <Face skin="#F2D7C4" lips="#B5555A" />
+      <Dome r={HEAD_R + 0.014} cover={0.46} color={hair} tilt={-0.55} />
+      <Ball p={[0, HEAD_Y + 0.12, -0.15]} s={[0.085, 0.075, 0.07]} color={hair} />
+      {/* white stewardess cap */}
+      <mesh position={[0, HEAD_Y + 0.15, 0.05]} rotation={[-0.9, 0, 0]}>
+        <torusGeometry args={[0.13, 0.025, 8, 24, Math.PI]} />
+        <M color="#FFFFFF" rough={0.5} />
+      </mesh>
+    </group>
+  );
+}
+
+function Fairfax() {
+  const white = '#E8E4DC';
+  return (
+    <group>
+      <Body color="#8F1720">
+        <Ball p={[0, BODY_H - 0.03, 0.07]} s={[0.06, 0.045, 0.04]} color={WHITE} />
+        {[-1, 1].map((x) => (
+          <mesh key={x} position={[x * 0.13, BODY_H - 0.02, 0]} rotation={[0, 0, x * -0.25]}>
+            <boxGeometry args={[0.1, 0.02, 0.09]} />
+            <M color={GOLD} metal={0.7} rough={0.35} />
+          </mesh>
+        ))}
+        {/* medals */}
+        <Ball p={[-0.07, BODY_H * 0.62, 0.15]} s={[0.02, 0.02, 0.008]} color={GOLD} metal={0.8} rough={0.3} />
+        <Ball p={[-0.025, BODY_H * 0.62, 0.16]} s={[0.02, 0.02, 0.008]} color="#B8B4AE" metal={0.8} rough={0.3} />
+      </Body>
+      <Face skin="#ECC9AE" lips="#A8645A" />
+      {/* white side hair (bald on top) and a grand moustache */}
+      {[-1, 1].map((x) => <Ball key={x} p={[x * 0.18, HEAD_Y + 0.01, -0.03]} s={[0.05, 0.08, 0.09]} color={white} />)}
+      {[-1, 1].map((x) => <Ball key={x} p={[x * 0.04, HEAD_Y - 0.052, 0.188]} s={[0.05, 0.018, 0.02]} rot={[0, 0, x * -0.25]} color={white} />)}
+      {/* monocle */}
+      <mesh position={[0.072, HEAD_Y - 0.005, 0.2]}>
+        <torusGeometry args={[0.05, 0.007, 8, 24]} />
+        <M color={GOLD} metal={0.8} rough={0.3} />
+      </mesh>
+    </group>
+  );
+}
+
+function Cat({ x, fur, inner, eye, muzzle }: { x: number; fur: string; inner: string; eye: string; muzzle?: string }) {
+  const hy = 0.3;
+  return (
+    <group position={[x, 0, 0]}>
+      {/* body and tail */}
+      <Ball p={[0, 0.11, 0]} s={[0.12, 0.12, 0.13]} color={fur} />
+      <mesh position={[0.1, 0.12, -0.08]} rotation={[0.3, 0, -0.5]}>
+        <torusGeometry args={[0.08, 0.02, 8, 16, Math.PI]} />
+        <M color={fur} />
+      </mesh>
+      <NeckRing color="#1F2D4F" r={0.075} tube={0.015} y={0.21} />
+      {/* head */}
+      <Ball p={[0, hy, 0]} s={[0.15, 0.13, 0.13]} color={fur} />
+      {[-1, 1].map((sx) => (
+        <group key={sx}>
+          <mesh position={[sx * 0.09, hy + 0.12, 0]} rotation={[0, 0, sx * -0.35]}>
+            <coneGeometry args={[0.045, 0.09, 4]} />
+            <M color={fur} />
+          </mesh>
+          <mesh position={[sx * 0.088, hy + 0.115, 0.018]} rotation={[0, 0, sx * -0.35]}>
+            <coneGeometry args={[0.025, 0.055, 4]} />
+            <M color={inner} />
+          </mesh>
+          <Ball p={[sx * 0.05, hy + 0.01, 0.115]} s={[0.026, 0.032, 0.015]} color={eye} rough={0.15} />
+          <Ball p={[sx * 0.05 + 0.008, hy + 0.022, 0.127]} r={0.008} color="#FFFFFF" rough={0.1} />
+          <Ball p={[sx * 0.085, hy - 0.04, 0.1]} s={[0.025, 0.014, 0.01]} rot={[0, sx * 0.6, 0]} color={CHEEK} />
+        </group>
+      ))}
+      {muzzle && <Ball p={[0, hy - 0.04, 0.1]} s={[0.055, 0.04, 0.035]} color={muzzle} />}
+      <Ball p={[0, hy - 0.025, 0.13]} s={[0.014, 0.01, 0.01]} color="#E58A8A" />
+    </group>
+  );
+}
+
+function ShipCats() {
+  return (
+    <group>
+      <Cat x={-0.13} fur="#E08A3C" inner="#F2B98A" eye="#2E5E2A" />
+      <Cat x={0.13} fur="#2A2826" inner="#5A5450" eye="#C9A23A" muzzle="#F4F1EA" />
+    </group>
+  );
+}
+
 const MODELS: Record<SuspectId, () => ReactNode> = {
   ashworth: Ashworth,
   whitcombe: Whitcombe,
@@ -296,9 +519,23 @@ const MODELS: Record<SuspectId, () => ReactNode> = {
   orourke: ORourke,
   hale: Hale,
   mulligan: Mulligan,
+  clementine: Clementine,
+  pickering: Pickering,
+  cobb: Cobb,
+  kingsley: Kingsley,
+  pruitt: Pruitt,
+  fairfax: Fairfax,
+  cats: ShipCats,
 };
+
+/** Kids are drawn a little smaller. */
+const SCALE: Partial<Record<SuspectId, number>> = { mulligan: 0.88, clementine: 0.82, pickering: 0.85, cobb: 0.85 };
 
 export function Character({ suspect }: { suspect: SuspectId }) {
   const Model = MODELS[suspect];
-  return <Model />;
+  return (
+    <group scale={SCALE[suspect] ?? 1}>
+      <Model />
+    </group>
+  );
 }
