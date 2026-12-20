@@ -50,6 +50,10 @@ export interface CruiseCaperState {
   questionDiscard: QCard[];
   eventDeck: EventId[];
   event: EventId;
+  /** Who turned up the current event (the round's first player). */
+  eventBy: string;
+  /** Wireless Telegram: the first player may still ask one extra question this turn. */
+  extraAsk: boolean;
   round: number;
   lastPos: number;
   // This turn
@@ -91,6 +95,9 @@ export function rewardMet(G: CruiseCaperState, playerID: string): boolean {
     case 'stairwell': return G.rodeLift;
     case 'lostlist': return others.some((s) => s.role === 'passenger');
     case 'inspection': return others.some((s) => s.role === 'crew');
+    case 'roughseas': return deck === 'lower';
+    case 'buffet': return room === 'galley';
+    case 'telegram': return room === 'bridge';
   }
 }
 
@@ -126,6 +133,7 @@ function refillBank(G: CruiseCaperState, random: any) {
 function turnUpEvent(G: CruiseCaperState, ctx: Ctx, random: any, first: string) {
   if (G.eventDeck.length === 0) G.eventDeck = random.Shuffle(EVENTS.map((e) => e.id));
   G.event = G.eventDeck.shift()!;
+  G.eventBy = first;
   const e = EVENT_BY_ID[G.event];
   G.log.push(`New event: ${e.name}. ${e.effect} Reward: take a question card if you ${e.reward}.`);
   switch (G.event) {
@@ -140,6 +148,9 @@ function turnUpEvent(G: CruiseCaperState, ctx: Ctx, random: any, first: string) 
       break;
     case 'inspection':
       G.task = { kind: 'inspectTarget', player: first };
+      break;
+    case 'buffet':
+      for (const s of SUSPECTS) if (ROOM_BY_ID[G.pawns[s.id]].deck === 'lower') G.pawns[s.id] = 'galley';
       break;
   }
 }
@@ -166,7 +177,8 @@ function startInspection(G: CruiseCaperState, events: any, asker: string, target
 
 function beginTurn(G: CruiseCaperState, ctx: Ctx) {
   const p = G.players[ctx.currentPlayer];
-  G.stepsLeft = STEPS_PER_TURN;
+  G.stepsLeft = G.event === 'roughseas' ? 2 : STEPS_PER_TURN;
+  G.extraAsk = G.event === 'telegram' && ctx.currentPlayer === G.eventBy;
   if (p.skipMove) {
     G.stepsLeft = 0;
     p.skipMove = false;
@@ -220,6 +232,8 @@ export const CruiseCaper: Game<CruiseCaperState> = {
       questionDiscard: [],
       eventDeck: random.Shuffle(EVENTS.map((e) => e.id)),
       event: 'powercut',
+      eventBy: '0',
+      extraAsk: false,
       round: 1,
       lastPos: -1,
       stepsLeft: STEPS_PER_TURN,
@@ -340,7 +354,7 @@ export const CruiseCaper: Game<CruiseCaperState> = {
     ask: {
       move: ({ G, ctx, playerID, random }: Args, target: string, cards: QCard[]) => {
         const me = G.players[playerID];
-        if (me.eliminated || busy(G) || G.investigated) return INVALID_MOVE;
+        if (me.eliminated || busy(G) || (G.investigated && !G.extraAsk)) return INVALID_MOVE;
         if (!askable(G, ctx, playerID).includes(target)) return INVALID_MOVE;
         let played = cards;
         if (played.length === 0) {
@@ -366,6 +380,7 @@ export const CruiseCaper: Game<CruiseCaperState> = {
         me.questions = me.questions.filter((c) => !played.includes(c));
         G.questionDiscard.push(...played);
         me.lastAsked = target;
+        if (G.investigated) G.extraAsk = false; // the Wireless Telegram's extra question is used up
         G.investigated = true;
         G.collected = true;
         G.stepsLeft = 0;

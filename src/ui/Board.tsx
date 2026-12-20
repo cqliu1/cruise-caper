@@ -120,6 +120,8 @@ export function Board({ G, ctx, moves, playerID, matchID, passAndPlay, onSwitchS
   }
 
   const canInvestigate = myTurn && !me.eliminated && !G.investigated && !G.task;
+  /** Wireless Telegram lets the first player ask a second question. */
+  const canAsk = myTurn && !me.eliminated && !G.task && (!G.investigated || G.extraAsk);
   const canCollect = myTurn && !me.eliminated && !G.collected && !G.investigated && !G.task && rewardMet(G, playerID!);
   const targets = askable(G, ctx, playerID!);
   const askTarget = targets.includes(target) ? target : targets[0];
@@ -221,7 +223,7 @@ export function Board({ G, ctx, moves, playerID, matchID, passAndPlay, onSwitchS
                   </div>
                 )}
 
-                {canInvestigate && (
+                {canAsk && (
                   <div className="action">
                     <div className="action-title">Ask a question</div>
                     {me.questions.length > 0 ? (

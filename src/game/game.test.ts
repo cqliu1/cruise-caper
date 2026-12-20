@@ -166,7 +166,7 @@ describe('turns', () => {
   });
 
   it('wrong accusation eliminates; right one wins', () => {
-    const c = solo();
+    const c = solo(3, "test", "purser");
     const thief = G(c).envelope![0];
     const wrong = SUSPECTS.find((s) => s.id !== thief)!.id;
     c.moves.accuse([wrong]);
@@ -177,7 +177,7 @@ describe('turns', () => {
   });
 
   it('two players must name all three thieves', () => {
-    const c = solo(2);
+    const c = solo(2, "test", "purser");
     const env = G(c).envelope!;
     c.moves.accuse([env[0]]);
     expect(G(c).players['0'].accused).toBe(false);
@@ -186,7 +186,7 @@ describe('turns', () => {
   });
 
   it('last detective standing wins', () => {
-    const c = solo(2);
+    const c = solo(2, "test", "purser");
     const env = G(c).envelope!;
     const wrong = SUSPECTS.find((s) => !env.includes(s.id))!.id;
     c.moves.accuse([env[0], env[1], wrong]);
@@ -269,5 +269,29 @@ describe('hidden information', () => {
     expect(g0.players['0'].hand.every((c) => (c as string) !== 'hidden')).toBe(true);
     expect(g0.players['1'].hand.every((c) => (c as string) === 'hidden')).toBe(true);
     expect(g0.players['1'].questions.every((c) => c === 'hidden')).toBe(true);
+  });
+
+  it('Rough Seas: only 2 steps, the Lower Deck earns a card', () => {
+    const c = solo(3, 'r', 'roughseas');
+    expect(G(c).stepsLeft).toBe(2);
+    c.moves.move('crew'); // one lift ride
+    expect(rewardMet(G(c), '0')).toBe(true);
+  });
+
+  it('Midnight Buffet sends every pawn on the Lower Deck to the Galley', () => {
+    const g = G(solo(3, 'b', 'buffet'));
+    for (const id of ['orourke', 'mulligan', 'pickering', 'cobb', 'cats'] as const) expect(g.pawns[id]).toBe('galley');
+    expect(g.pawns.ashworth).toBe('suite');
+  });
+
+  it('Wireless Telegram: the first player may ask one extra question', () => {
+    const c = solo(3, 'w', 'telegram', (g) => { g.players['0'].questions = ['kid#1', 'adult#1', 'senior#1']; });
+    c.moves.move('bridge');
+    expect(rewardMet(G(c), '0')).toBe(true);
+    c.moves.ask('1', ['kid#1']);
+    c.moves.ask('1', ['adult#1']);
+    c.moves.ask('1', ['senior#1']); // no third question
+    expect(G(c).asks).toHaveLength(2);
+    expect(G(c).players['0'].questions).toEqual(['senior#1']);
   });
 });

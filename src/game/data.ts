@@ -89,8 +89,8 @@ export interface Suspect {
   name: string;
   title: string;
   start: RoomId;
-  /** Flavour only in this version of the rules. */
-  alibi: string;
+  /** Short bio shown on the card. */
+  bio: string;
   color: string;
   /** The ship's cats have no age. */
   age: Age | null;
@@ -101,19 +101,19 @@ export interface Suspect {
 
 /** All 13 characters, as on the cards. Players take pawns in this order, so Lady Ashworth goes first. */
 export const SUSPECTS: Suspect[] = [
-  { id: 'ashworth', name: 'Lady Evangeline Ashworth', title: 'Duchess', start: 'suite', alibi: 'I was at the ballroom all evening, dancing with the Captain.', color: '#8e3b8a', age: 'senior', sex: ['female'], role: 'passenger' },
-  { id: 'whitcombe', name: 'Archibald Whitcombe', title: "Ship's Second Officer", start: 'bridge', alibi: 'I was on watch on the bridge. Ask the helmsman.', color: '#2f5fa8', age: 'adult', sex: ['male'], role: 'crew' },
-  { id: 'delacroix', name: 'Vivienne Delacroix', title: 'Jazz Singer', start: 'promenade', alibi: 'I was rehearsing in the Smoking Room until midnight.', color: '#c0392b', age: 'adult', sex: ['female'], role: 'passenger' },
-  { id: 'orourke', name: "Patrick O'Rourke", title: 'Engineer', start: 'engine', alibi: 'I was below with the boilers. Nobody comes down there at night.', color: '#3a7d44', age: 'senior', sex: ['male'], role: 'crew' },
-  { id: 'hale', name: 'Winifred Hale', title: "Purser's Assistant", start: 'pursers', alibi: "I was balancing the safe ledger. I've got the figures to prove it.", color: '#e0b020', age: 'adult', sex: ['female'], role: 'crew' },
-  { id: 'mulligan', name: 'Eddie Mulligan', title: 'Stowaway', start: 'cargo', alibi: "I was hiding in the hold. I didn't see a thing.", color: '#7a6a58', age: 'kid', sex: ['male'], role: 'passenger' },
-  { id: 'clementine', name: 'Clementine Ashworth', title: "The Duchess's Granddaughter", start: 'boatdeck', alibi: 'I was in the Library, reading past my bedtime.', color: '#e48fa0', age: 'kid', sex: ['female'], role: 'passenger' },
-  { id: 'pickering', name: 'Daisy Pickering', title: 'Bellgirl', start: 'crew', alibi: 'I was polishing the brass rails in the Ballroom.', color: '#7a4a2a', age: 'kid', sex: ['female'], role: 'crew' },
-  { id: 'cobb', name: 'Freddie Cobb', title: 'Bellboy', start: 'galley', alibi: 'I was running trays to the Smoking Room all night.', color: '#c0652f', age: 'kid', sex: ['male'], role: 'crew' },
-  { id: 'kingsley', name: 'Jasper Kingsley', title: 'Society Reporter', start: 'smoking', alibi: 'I was interviewing the Duchess in her suite.', color: '#8c6a48', age: 'adult', sex: ['male'], role: 'passenger' },
-  { id: 'pruitt', name: 'Agnes Pruitt', title: 'Head Stewardess', start: 'ballroom', alibi: 'I was folding linens in the Crew Quarters.', color: '#555049', age: 'senior', sex: ['female'], role: 'crew' },
-  { id: 'fairfax', name: 'Colonel Reginald Fairfax', title: 'Retired Colonel', start: 'library', alibi: 'I was on the Promenade, taking my evening constitutional.', color: '#8f1720', age: 'senior', sex: ['male'], role: 'passenger' },
-  { id: 'cats', name: 'Port & Starboard', title: "The Ship's Cats", start: 'galley', alibi: 'Mrrrow. (They were asleep on a coil of rope. Probably.)', color: '#2a2826', age: null, sex: ['male', 'female'], role: 'crew' },
+  { id: 'ashworth', name: 'Lady Evangeline Ashworth', title: 'Duchess', start: 'suite', bio: "A dowager duchess crossing to New York with her granddaughter and far too many jewels.", color: '#8e3b8a', age: 'senior', sex: ['female'], role: 'passenger' },
+  { id: 'whitcombe', name: 'Archibald Whitcombe', title: "Ship's Second Officer", start: 'bridge', bio: "The ship's by-the-book Second Officer. He knows every corridor and keeps every log.", color: '#2f5fa8', age: 'adult', sex: ['male'], role: 'crew' },
+  { id: 'delacroix', name: 'Vivienne Delacroix', title: 'Jazz Singer', start: 'promenade', bio: "The Ballroom's star singer from Paris. Everyone adores her, and she adores diamonds.", color: '#c0392b', age: 'adult', sex: ['female'], role: 'passenger' },
+  { id: 'orourke', name: "Patrick O'Rourke", title: 'Engineer', start: 'engine', bio: "Thirty years below decks keeping the boilers roaring. He hums sea shanties to the engines.", color: '#3a7d44', age: 'senior', sex: ['male'], role: 'crew' },
+  { id: 'hale', name: 'Winifred Hale', title: "Purser's Assistant", start: 'pursers', bio: "Keeps the Purser's books neat to the penny, and holds a spare key to the ship's safe.", color: '#e0b020', age: 'adult', sex: ['female'], role: 'crew' },
+  { id: 'mulligan', name: 'Eddie Mulligan', title: 'Stowaway', start: 'cargo', bio: "A scrappy lad who snuck aboard in a crate of oranges, hoping to find his fortune in America.", color: '#7a6a58', age: 'kid', sex: ['male'], role: 'passenger' },
+  { id: 'clementine', name: 'Clementine Ashworth', title: "The Duchess's Granddaughter", start: 'boatdeck', bio: "The Duchess's curious granddaughter. She sneaks out of bed to explore the ship at night.", color: '#e48fa0', age: 'kid', sex: ['female'], role: 'passenger' },
+  { id: 'pickering', name: 'Daisy Pickering', title: 'Bellgirl', start: 'crew', bio: "The quickest bellgirl aboard. She carries messages to every cabin and hears all the gossip.", color: '#7a4a2a', age: 'kid', sex: ['female'], role: 'crew' },
+  { id: 'cobb', name: 'Freddie Cobb', title: 'Bellboy', start: 'galley', bio: "A cheerful bellboy who shines shoes, fetches trays and dreams of being a ship's captain.", color: '#c0652f', age: 'kid', sex: ['male'], role: 'crew' },
+  { id: 'kingsley', name: 'Jasper Kingsley', title: 'Society Reporter', start: 'smoking', bio: "A society reporter hunting for a scandal to put on the front page of his newspaper.", color: '#8c6a48', age: 'adult', sex: ['male'], role: 'passenger' },
+  { id: 'pruitt', name: 'Agnes Pruitt', title: 'Head Stewardess', start: 'ballroom', bio: "The strict Head Stewardess. Not a speck of dust, or a missing teaspoon, escapes her.", color: '#555049', age: 'senior', sex: ['female'], role: 'crew' },
+  { id: 'fairfax', name: 'Colonel Reginald Fairfax', title: 'Retired Colonel', start: 'library', bio: "A retired army officer with a monocle, a walking stick and endless tales of the old days.", color: '#8f1720', age: 'senior', sex: ['male'], role: 'passenger' },
+  { id: 'cats', name: 'Port & Starboard', title: "The Ship's Cats", start: 'galley', bio: "The ship's cats. Port is white with grey patches, Starboard wears a tuxedo. Both are mousers.", color: '#2a2826', age: null, sex: ['male', 'female'], role: 'crew' },
 ];
 
 export const SUSPECT_BY_ID = Object.fromEntries(SUSPECTS.map((s) => [s.id, s])) as Record<SuspectId, Suspect>;
@@ -191,7 +191,8 @@ export function questionText(traits: Trait[], tally: boolean): string {
 
 // ---- Events ----
 
-export type EventId = 'powercut' | 'purser' | 'firedrill' | 'stairwell' | 'lostlist' | 'inspection';
+export type EventId = 'powercut' | 'purser' | 'firedrill' | 'stairwell' | 'lostlist' | 'inspection'
+  | 'roughseas' | 'buffet' | 'telegram';
 
 export interface GameEvent {
   id: EventId;
@@ -207,6 +208,9 @@ export const EVENTS: GameEvent[] = [
   { id: 'stairwell', name: 'Stairwell Crowd', effect: 'Neither stairway can be used. Only the lift runs.', reward: 'ride the lift' },
   { id: 'lostlist', name: 'Lost Passenger List', effect: 'The first player swaps any two character pawns on the board.', reward: 'end your move in a room with a passenger pawn' },
   { id: 'inspection', name: 'Captain’s Inspection', effect: 'The first player names another player, who must show one character card face up to everyone.', reward: 'end your move in a room with a crew pawn' },
+  { id: 'roughseas', name: 'Rough Seas', effect: 'The ship pitches and rolls. Every detective moves only 2 steps this round.', reward: 'end your move on the Lower Deck' },
+  { id: 'buffet', name: 'Midnight Buffet', effect: 'The Galley is serving supper. Every character pawn on the Lower Deck moves to the Galley.', reward: 'end your move in the Galley' },
+  { id: 'telegram', name: 'Wireless Telegram', effect: 'A message from shore! The first player may ask one extra question this round.', reward: 'end your move on the Captain’s Bridge' },
 ];
 
 export const EVENT_BY_ID = Object.fromEntries(EVENTS.map((e) => [e.id, e])) as Record<EventId, GameEvent>;
