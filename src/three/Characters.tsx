@@ -469,7 +469,7 @@ function Fairfax() {
   );
 }
 
-function Cat({ x, fur, inner, eye, muzzle }: { x: number; fur: string; inner: string; eye: string; muzzle?: string }) {
+function Cat({ x, fur, inner, eye, muzzle, chest, patches }: { x: number; fur: string; inner: string; eye: string; muzzle?: string; chest?: string; patches?: string }) {
   const hy = 0.3;
   return (
     <group position={[x, 0, 0]}>
@@ -498,6 +498,16 @@ function Cat({ x, fur, inner, eye, muzzle }: { x: number; fur: string; inner: st
         </group>
       ))}
       {muzzle && <Ball p={[0, hy - 0.04, 0.1]} s={[0.055, 0.04, 0.035]} color={muzzle} />}
+      {/* white bib for a tuxedo cat */}
+      {chest && <Ball p={[0, 0.13, 0.075]} s={[0.07, 0.08, 0.06]} color={chest} />}
+      {/* grey patches */}
+      {patches && (
+        <>
+          <Ball p={[-0.06, hy + 0.06, 0.07]} s={[0.05, 0.045, 0.04]} rot={[0, -0.5, 0]} color={patches} />
+          <Ball p={[0.06, 0.15, -0.06]} s={[0.07, 0.06, 0.06]} color={patches} />
+          <Ball p={[-0.07, 0.07, 0.05]} s={[0.04, 0.035, 0.04]} color={patches} />
+        </>
+      )}
       <Ball p={[0, hy - 0.025, 0.13]} s={[0.014, 0.01, 0.01]} color="#E58A8A" />
     </group>
   );
@@ -506,8 +516,9 @@ function Cat({ x, fur, inner, eye, muzzle }: { x: number; fur: string; inner: st
 function ShipCats() {
   return (
     <group>
-      <Cat x={-0.13} fur="#E08A3C" inner="#F2B98A" eye="#2E5E2A" />
-      <Cat x={0.13} fur="#2A2826" inner="#5A5450" eye="#C9A23A" muzzle="#F4F1EA" />
+      {/* Port: a tuxedo cat. Starboard: white with grey patches. */}
+      <Cat x={-0.13} fur="#2A2826" inner="#5A5450" eye="#C9A23A" muzzle="#F4F1EA" chest="#F4F1EA" />
+      <Cat x={0.13} fur="#F4F1EA" inner="#F2B9B0" eye="#4A7FB0" patches="#8C8C8C" />
     </group>
   );
 }

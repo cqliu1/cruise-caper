@@ -113,7 +113,7 @@ export const SUSPECTS: Suspect[] = [
   { id: 'kingsley', name: 'Jasper Kingsley', title: 'Society Reporter', start: 'smoking', alibi: 'I was interviewing the Countess in her suite.', color: '#8c6a48', age: 'adult', sex: ['male'], role: 'passenger' },
   { id: 'pruitt', name: 'Agnes Pruitt', title: 'Head Stewardess', start: 'ballroom', alibi: 'I was folding linens in the Crew Quarters.', color: '#555049', age: 'senior', sex: ['female'], role: 'crew' },
   { id: 'fairfax', name: 'Colonel Reginald Fairfax', title: 'Retired Colonel', start: 'library', alibi: 'I was on the Promenade, taking my evening constitutional.', color: '#8f1720', age: 'senior', sex: ['male'], role: 'passenger' },
-  { id: 'cats', name: 'Port & Starboard', title: "The Ship's Cats", start: 'galley', alibi: 'Mrrrow. (They were asleep on a coil of rope. Probably.)', color: '#e08a3c', age: null, sex: ['male', 'female'], role: 'crew' },
+  { id: 'cats', name: 'Port & Starboard', title: "The Ship's Cats", start: 'galley', alibi: 'Mrrrow. (They were asleep on a coil of rope. Probably.)', color: '#2a2826', age: null, sex: ['male', 'female'], role: 'crew' },
 ];
 
 export const SUSPECT_BY_ID = Object.fromEntries(SUSPECTS.map((s) => [s.id, s])) as Record<SuspectId, Suspect>;
