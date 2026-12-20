@@ -85,7 +85,7 @@ function NeckRing({ color, r = 0.105, tube = 0.03, y = BODY_H - 0.01, metal = 0 
   );
 }
 
-function Volkova() {
+function Ashworth() {
   const hair = '#5A2A22';
   return (
     <group>
@@ -112,7 +112,7 @@ function Volkova() {
   );
 }
 
-function Nowak() {
+function Whitcombe() {
   return (
     <group>
       <Body color="#1C2B4A">
@@ -150,7 +150,7 @@ function Nowak() {
   );
 }
 
-function Marchetti() {
+function Delacroix() {
   const hair = INK;
   return (
     <group>
@@ -186,7 +186,7 @@ function Marchetti() {
   );
 }
 
-function Kowal() {
+function ORourke() {
   return (
     <group>
       <Body color="#3E5C7A">
@@ -221,7 +221,7 @@ function Kowal() {
   );
 }
 
-function Lindqvist() {
+function Hale() {
   const hair = '#D8B46A';
   return (
     <group>
@@ -255,7 +255,7 @@ function Lindqvist() {
   );
 }
 
-function Wisniewski() {
+function Mulligan() {
   return (
     <group>
       <Body color="#5C5A3A">
@@ -290,12 +290,12 @@ function Wisniewski() {
 }
 
 const MODELS: Record<SuspectId, () => ReactNode> = {
-  volkova: Volkova,
-  nowak: Nowak,
-  marchetti: Marchetti,
-  kowal: Kowal,
-  lindqvist: Lindqvist,
-  wisniewski: Wisniewski,
+  ashworth: Ashworth,
+  whitcombe: Whitcombe,
+  delacroix: Delacroix,
+  orourke: ORourke,
+  hale: Hale,
+  mulligan: Mulligan,
 };
 
 export function Character({ suspect }: { suspect: SuspectId }) {

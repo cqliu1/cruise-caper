@@ -63,9 +63,9 @@ export function Board({ G, ctx, moves, playerID, matchID, passAndPlay, onSwitchS
   const responder = ctx.activePlayers ? Object.keys(ctx.activePlayers)[0] : null;
   const seatNeeded = responder ?? ctx.currentPlayer;
   const [tab, setTab] = useState<Tab>('hand');
-  const [searchSuspect, setSearchSuspect] = useState<SuspectId>('volkova');
+  const [searchSuspect, setSearchSuspect] = useState<SuspectId>('ashworth');
   const [accusing, setAccusing] = useState(false);
-  const [accSuspect, setAccSuspect] = useState<SuspectId>('volkova');
+  const [accSuspect, setAccSuspect] = useState<SuspectId>('ashworth');
   const [accHiding, setAccHiding] = useState<HidingId>('champagne');
   const otherSeats = ctx.playOrder.filter((id) => id !== playerID);
   const [ledgerTarget, setLedgerTarget] = useState<string>(otherSeats[0] ?? '0');

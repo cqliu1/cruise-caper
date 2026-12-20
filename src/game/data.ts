@@ -75,7 +75,7 @@ export const CONNECTIONS: Connection[] = [
   { a: 'suite', b: 'crew', kind: 'lift' },
 ];
 
-export type SuspectId = 'volkova' | 'nowak' | 'marchetti' | 'kowal' | 'lindqvist' | 'wisniewski';
+export type SuspectId = 'ashworth' | 'whitcombe' | 'delacroix' | 'orourke' | 'hale' | 'mulligan';
 
 export interface Suspect {
   id: SuspectId;
@@ -87,14 +87,14 @@ export interface Suspect {
   color: string;
 }
 
-/** Turn order follows this list: Madame Volkova goes first. */
+/** Turn order follows this list: Lady Ashworth goes first. */
 export const SUSPECTS: Suspect[] = [
-  { id: 'volkova', name: 'Madame Irena Volkova', title: 'Countess', start: 'suite', alibi: 'I was at the ballroom all evening, dancing with the Captain.', alibiRoom: 'ballroom', color: '#8e3b8a' },
-  { id: 'nowak', name: 'Stefan Nowak', title: "Ship's Second Officer", start: 'bridge', alibi: 'I was on watch on the bridge. Ask the helmsman.', alibiRoom: 'bridge', color: '#2f5fa8' },
-  { id: 'marchetti', name: 'Lena Marchetti', title: 'Jazz Singer', start: 'promenade', alibi: 'I was rehearsing in the Smoking Room until midnight.', alibiRoom: 'smoking', color: '#c0392b' },
-  { id: 'kowal', name: 'Józef Kowal', title: 'Engineer', start: 'engine', alibi: 'I was below with the boilers. Nobody comes down there at night.', alibiRoom: 'engine', color: '#3a7d44' },
-  { id: 'lindqvist', name: 'Greta Lindqvist', title: "Purser's Assistant", start: 'pursers', alibi: "I was balancing the safe ledger. I've got the figures to prove it.", alibiRoom: 'pursers', color: '#e0b020' },
-  { id: 'wisniewski', name: 'Tomasz Wiśniewski', title: 'Stowaway', start: 'cargo', alibi: "I was hiding in the hold. I didn't see a thing.", alibiRoom: 'cargo', color: '#7a6a58' },
+  { id: 'ashworth', name: 'Lady Evangeline Ashworth', title: 'Countess', start: 'suite', alibi: 'I was at the ballroom all evening, dancing with the Captain.', alibiRoom: 'ballroom', color: '#8e3b8a' },
+  { id: 'whitcombe', name: 'Archibald Whitcombe', title: "Second Officer", start: 'bridge', alibi: 'I was on watch on the bridge. Ask the helmsman.', alibiRoom: 'bridge', color: '#2f5fa8' },
+  { id: 'delacroix', name: 'Vivienne Delacroix', title: 'Jazz Singer', start: 'promenade', alibi: 'I was rehearsing in the Smoking Room until midnight.', alibiRoom: 'smoking', color: '#c0392b' },
+  { id: 'orourke', name: "Patrick O'Rourke", title: 'Engineer', start: 'engine', alibi: 'I was below with the boilers. Nobody comes down there at night.', alibiRoom: 'engine', color: '#3a7d44' },
+  { id: 'hale', name: 'Winifred Hale', title: "Purser's Assistant", start: 'pursers', alibi: "I was balancing the safe ledger. I've got the figures to prove it.", alibiRoom: 'pursers', color: '#e0b020' },
+  { id: 'mulligan', name: 'Eddie Mulligan', title: 'Stowaway', start: 'cargo', alibi: "I was hiding in the hold. I didn't see a thing.", alibiRoom: 'cargo', color: '#7a6a58' },
 ];
 
 export const SUSPECT_BY_ID = Object.fromEntries(SUSPECTS.map((s) => [s.id, s])) as Record<SuspectId, Suspect>;

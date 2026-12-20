@@ -37,10 +37,10 @@ describe('setup', () => {
     }
   });
 
-  it('player 0 is Madame Volkova and starts in the First-Class Suite', () => {
+  it('player 0 is Lady Ashworth and starts in the First-Class Suite', () => {
     const g = G(solo());
-    expect(g.players['0'].suspect).toBe('volkova');
-    expect(g.pawns.volkova).toBe('suite');
+    expect(g.players['0'].suspect).toBe('ashworth');
+    expect(g.pawns.ashworth).toBe('suite');
   });
 });
 
@@ -48,18 +48,18 @@ describe('turns', () => {
   it('moves up to 3 steps and rejects farther rooms', () => {
     const c = solo();
     c.moves.move('engine'); // suite -> crew (lift) -> galley -> engine = 3
-    expect(G(c).pawns.volkova).toBe('engine');
+    expect(G(c).pawns.ashworth).toBe('engine');
     expect(G(c).stepsLeft).toBe(0);
     c.moves.move('cargo');
-    expect(G(c).pawns.volkova).toBe('engine');
+    expect(G(c).pawns.ashworth).toBe('engine');
   });
 
   it('search calls the suspect in and gets a clue; cannot act twice in a row in a room', () => {
     const c = solo();
     c.moves.move('ballroom');
-    c.moves.search('kowal', 'champagne');
+    c.moves.search('orourke', 'champagne');
     const g = G(c);
-    expect(g.pawns.kowal).toBe('ballroom');
+    expect(g.pawns.orourke).toBe('ballroom');
     expect(g.acted).toBe(true);
     const pending = g.pending;
     if (pending) {
