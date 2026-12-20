@@ -101,16 +101,16 @@ export interface Suspect {
 
 /** All 13 characters, as on the cards. Players take pawns in this order, so Lady Ashworth goes first. */
 export const SUSPECTS: Suspect[] = [
-  { id: 'ashworth', name: 'Lady Evangeline Ashworth', title: 'Countess', start: 'suite', alibi: 'I was at the ballroom all evening, dancing with the Captain.', color: '#8e3b8a', age: 'senior', sex: ['female'], role: 'passenger' },
+  { id: 'ashworth', name: 'Lady Evangeline Ashworth', title: 'Duchess', start: 'suite', alibi: 'I was at the ballroom all evening, dancing with the Captain.', color: '#8e3b8a', age: 'senior', sex: ['female'], role: 'passenger' },
   { id: 'whitcombe', name: 'Archibald Whitcombe', title: "Ship's Second Officer", start: 'bridge', alibi: 'I was on watch on the bridge. Ask the helmsman.', color: '#2f5fa8', age: 'adult', sex: ['male'], role: 'crew' },
   { id: 'delacroix', name: 'Vivienne Delacroix', title: 'Jazz Singer', start: 'promenade', alibi: 'I was rehearsing in the Smoking Room until midnight.', color: '#c0392b', age: 'adult', sex: ['female'], role: 'passenger' },
   { id: 'orourke', name: "Patrick O'Rourke", title: 'Engineer', start: 'engine', alibi: 'I was below with the boilers. Nobody comes down there at night.', color: '#3a7d44', age: 'senior', sex: ['male'], role: 'crew' },
   { id: 'hale', name: 'Winifred Hale', title: "Purser's Assistant", start: 'pursers', alibi: "I was balancing the safe ledger. I've got the figures to prove it.", color: '#e0b020', age: 'adult', sex: ['female'], role: 'crew' },
   { id: 'mulligan', name: 'Eddie Mulligan', title: 'Stowaway', start: 'cargo', alibi: "I was hiding in the hold. I didn't see a thing.", color: '#7a6a58', age: 'kid', sex: ['male'], role: 'passenger' },
-  { id: 'clementine', name: 'Clementine Ashworth', title: "The Countess's Granddaughter", start: 'boatdeck', alibi: 'I was in the Library, reading past my bedtime.', color: '#e48fa0', age: 'kid', sex: ['female'], role: 'passenger' },
+  { id: 'clementine', name: 'Clementine Ashworth', title: "The Duchess's Granddaughter", start: 'boatdeck', alibi: 'I was in the Library, reading past my bedtime.', color: '#e48fa0', age: 'kid', sex: ['female'], role: 'passenger' },
   { id: 'pickering', name: 'Daisy Pickering', title: 'Bellgirl', start: 'crew', alibi: 'I was polishing the brass rails in the Ballroom.', color: '#7a4a2a', age: 'kid', sex: ['female'], role: 'crew' },
   { id: 'cobb', name: 'Freddie Cobb', title: 'Bellboy', start: 'galley', alibi: 'I was running trays to the Smoking Room all night.', color: '#c0652f', age: 'kid', sex: ['male'], role: 'crew' },
-  { id: 'kingsley', name: 'Jasper Kingsley', title: 'Society Reporter', start: 'smoking', alibi: 'I was interviewing the Countess in her suite.', color: '#8c6a48', age: 'adult', sex: ['male'], role: 'passenger' },
+  { id: 'kingsley', name: 'Jasper Kingsley', title: 'Society Reporter', start: 'smoking', alibi: 'I was interviewing the Duchess in her suite.', color: '#8c6a48', age: 'adult', sex: ['male'], role: 'passenger' },
   { id: 'pruitt', name: 'Agnes Pruitt', title: 'Head Stewardess', start: 'ballroom', alibi: 'I was folding linens in the Crew Quarters.', color: '#555049', age: 'senior', sex: ['female'], role: 'crew' },
   { id: 'fairfax', name: 'Colonel Reginald Fairfax', title: 'Retired Colonel', start: 'library', alibi: 'I was on the Promenade, taking my evening constitutional.', color: '#8f1720', age: 'senior', sex: ['male'], role: 'passenger' },
   { id: 'cats', name: 'Port & Starboard', title: "The Ship's Cats", start: 'galley', alibi: 'Mrrrow. (They were asleep on a coil of rope. Probably.)', color: '#2a2826', age: null, sex: ['male', 'female'], role: 'crew' },
