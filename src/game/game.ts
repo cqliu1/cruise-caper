@@ -8,15 +8,11 @@ import {
 } from './data';
 
 export interface PlayerState {
-  /** The pawn this player moves as their detective. */
-  pawn: SuspectId;
   /** Character cards. None of them is a thief. */
   hand: SuspectId[];
   questions: QCard[];
   eliminated: boolean;
   accused: boolean;
-  /** Power Cut: skip the next Move step. */
-  skipMove: boolean;
   /** Whom this player questioned on their last turn. They can't be questioned back by that player right away. */
   lastAsked: string | null;
   /** Cards seen privately through the safe ledger. */
@@ -56,10 +52,16 @@ export interface CruiseCaperState {
   extraAsk: boolean;
   round: number;
   lastPos: number;
+  /** Play-order position of the first player, chosen at random. */
+  firstPos: number;
+  /** Power Cut: pawns that were on the Lower Deck when it was turned up can't be moved. */
+  frozen: SuspectId[];
   // This turn
   stepsLeft: number;
-  startRoom: RoomId | null;
-  rodeLift: boolean;
+  /** One of this turn's moves met the event's reward. */
+  earned: boolean;
+  /** A character was moved into the Purser's Office this turn, so the safe ledger is open. */
+  movedIntoLedger: boolean;
   collected: boolean;
   investigated: boolean;
   task: Task | null;
@@ -76,32 +78,39 @@ export interface GameOver {
 
 type Args = { G: CruiseCaperState; ctx: Ctx; playerID: string; events: any; random: any };
 
-export const pawnName = (G: CruiseCaperState, id: string) => SUSPECT_BY_ID[G.players[id].pawn].name;
-const myRoom = (G: CruiseCaperState, id: string) => G.pawns[G.players[id].pawn];
+/** Players own no pawn: they are simply Player 1, Player 2 and so on. */
+export const playerName = (id: string) => `Player ${Number(id) + 1}`;
 
 export function moveRules(G: CruiseCaperState) {
   return { noStairs: G.event === 'stairwell', noLift: G.event === 'powercut' };
 }
 
-/** Has this player's move met the current event's reward condition? */
-export function rewardMet(G: CruiseCaperState, playerID: string): boolean {
-  const room = myRoom(G, playerID);
-  const deck = ROOM_BY_ID[room].deck;
-  const others = SUSPECTS.filter((s) => s.id !== G.players[playerID].pawn && G.pawns[s.id] === room);
+/** Would moving `pawn` from `from` to `to` (riding the lift or not) meet the current event's reward? */
+export function moveEarns(G: CruiseCaperState, pawn: SuspectId, from: RoomId, to: RoomId, lift: boolean): boolean {
+  const fromDeck = ROOM_BY_ID[from].deck;
+  const deck = ROOM_BY_ID[to].deck;
+  const already = SUSPECTS.filter((s) => s.id !== pawn && G.pawns[s.id] === to);
   switch (G.event) {
-    case 'powercut': return deck === 'main';
-    case 'purser': return room === 'library' || room === 'smoking';
-    case 'firedrill': return G.startRoom !== null && ROOM_BY_ID[G.startRoom].deck === 'upper' && deck !== 'upper';
-    case 'stairwell': return G.rodeLift;
-    case 'lostlist': return others.some((s) => s.role === 'passenger');
-    case 'inspection': return others.some((s) => s.role === 'crew');
-    case 'roughseas': return deck === 'lower';
-    case 'buffet': return room === 'galley';
-    case 'telegram': return room === 'bridge';
+    case 'powercut': return deck === 'main' && fromDeck !== 'main';
+    case 'purser': return to === 'library' || to === 'smoking';
+    case 'firedrill': return fromDeck === 'upper' && deck !== 'upper';
+    case 'stairwell': return lift;
+    case 'lostlist': return already.some((s) => s.role === 'passenger');
+    case 'inspection': return already.some((s) => s.role === 'crew');
+    case 'roughseas': return deck === 'lower' && fromDeck !== 'lower';
+    case 'buffet': return to === 'galley';
+    case 'telegram': return to === 'bridge';
   }
 }
 
-export const ledgerOpen = (G: CruiseCaperState, playerID: string) => myRoom(G, playerID) === LEDGER_ROOM && G.event !== 'purser';
+/** Has one of this turn's moves met the event's reward? */
+export const rewardMet = (G: CruiseCaperState) => G.earned;
+
+/** The safe ledger: only after moving a character into the Purser's Office this turn. */
+export const ledgerOpen = (G: CruiseCaperState) => G.movedIntoLedger && G.event !== 'purser';
+
+/** Characters the current player may move now. */
+export const movable = (G: CruiseCaperState) => SUSPECTS.map((s) => s.id).filter((id) => !G.frozen.includes(id));
 
 /** Players `asker` may question now. */
 export function askable(G: CruiseCaperState, ctx: Ctx, asker: string): string[] {
@@ -134,14 +143,15 @@ function turnUpEvent(G: CruiseCaperState, ctx: Ctx, random: any, first: string) 
   if (G.eventDeck.length === 0) G.eventDeck = random.Shuffle(EVENTS.map((e) => e.id));
   G.event = G.eventDeck.shift()!;
   G.eventBy = first;
+  G.frozen = [];
   const e = EVENT_BY_ID[G.event];
-  G.log.push(`New event: ${e.name}. ${e.effect} Reward: take a question card if you ${e.reward}.`);
+  G.log.push(`New event: ${e.name}. ${e.effect} Reward: take a question card if you move a character ${e.reward}.`);
   switch (G.event) {
     case 'powercut':
-      for (const p of Object.values(G.players)) if (ROOM_BY_ID[G.pawns[p.pawn]].deck === 'lower') p.skipMove = true;
+      G.frozen = SUSPECTS.map((s) => s.id).filter((id) => ROOM_BY_ID[G.pawns[id]].deck === 'lower');
       break;
     case 'firedrill':
-      for (const p of Object.values(G.players)) if (ROOM_BY_ID[G.pawns[p.pawn]].deck !== 'upper') G.pawns[p.pawn] = 'ballroom';
+      for (const s of SUSPECTS) if (ROOM_BY_ID[G.pawns[s.id]].deck === 'main') G.pawns[s.id] = 'ballroom';
       break;
     case 'lostlist':
       G.task = { kind: 'swap', player: first };
@@ -157,14 +167,14 @@ function turnUpEvent(G: CruiseCaperState, ctx: Ctx, random: any, first: string) 
 
 function showFaceUp(G: CruiseCaperState, seat: string, card: SuspectId) {
   G.faceUp.push({ card, by: seat });
-  G.log.push(`${pawnName(G, seat)}'s player placed ${SUSPECT_BY_ID[card].name} face up. They are not the thief.`);
+  G.log.push(`${playerName(seat)} placed ${SUSPECT_BY_ID[card].name} face up. They are not the thief.`);
 }
 
 /** Captain's Inspection: the named player shows one card that isn't already face up. */
 function startInspection(G: CruiseCaperState, events: any, asker: string, target: string) {
   const options = G.players[target].hand.filter((c) => !G.faceUp.some((f) => f.card === c));
   if (options.length === 0) {
-    G.log.push(`${pawnName(G, target)}'s player has no card left to show.`);
+    G.log.push(`${playerName(target)} has no card left to show.`);
     G.task = null;
   } else if (options.length === 1) {
     showFaceUp(G, target, options[0]);
@@ -176,16 +186,10 @@ function startInspection(G: CruiseCaperState, events: any, asker: string, target
 }
 
 function beginTurn(G: CruiseCaperState, ctx: Ctx) {
-  const p = G.players[ctx.currentPlayer];
   G.stepsLeft = G.event === 'roughseas' ? 2 : STEPS_PER_TURN;
   G.extraAsk = G.event === 'telegram' && ctx.currentPlayer === G.eventBy;
-  if (p.skipMove) {
-    G.stepsLeft = 0;
-    p.skipMove = false;
-    G.log.push(`${pawnName(G, ctx.currentPlayer)} is stuck in the dark and can’t move this turn.`);
-  }
-  G.startRoom = myRoom(G, ctx.currentPlayer);
-  G.rodeLift = false;
+  G.earned = false;
+  G.movedIntoLedger = false;
   G.collected = false;
   G.investigated = false;
 }
@@ -204,14 +208,12 @@ export const CruiseCaper: Game<CruiseCaperState> = {
     const rest = cards.slice(thiefCount);
 
     const players: Record<string, PlayerState> = {};
-    ctx.playOrder.forEach((id, i) => {
+    ctx.playOrder.forEach((id) => {
       players[id] = {
-        pawn: SUSPECTS[i].id,
         hand: [],
         questions: [],
         eliminated: false,
         accused: false,
-        skipMove: false,
         lastAsked: null,
         clues: [],
       };
@@ -236,9 +238,11 @@ export const CruiseCaper: Game<CruiseCaperState> = {
       extraAsk: false,
       round: 1,
       lastPos: -1,
+      firstPos: random.Die(ctx.numPlayers) - 1,
+      frozen: [],
       stepsLeft: STEPS_PER_TURN,
-      startRoom: null,
-      rodeLift: false,
+      earned: false,
+      movedIntoLedger: false,
       collected: false,
       investigated: false,
       task: null,
@@ -250,14 +254,15 @@ export const CruiseCaper: Game<CruiseCaperState> = {
           : 'The Lucky Star Sapphires are gone from the purser’s safe. Three thieves worked together, and all three are sealed in the envelope.',
       ],
     };
-    turnUpEvent(G, ctx, random, ctx.playOrder[0]);
+    turnUpEvent(G, ctx, random, ctx.playOrder[G.firstPos]);
     return G;
   },
 
   turn: {
     onBegin: ({ G, ctx, random }) => {
-      // A new round starts when play wraps around: the first player turns up a new event.
-      if (G.lastPos >= 0 && ctx.playOrderPos <= G.lastPos) {
+      // A new round starts when play comes round past the first player's seat: they turn up a new event.
+      const rel = (pos: number) => (pos - G.firstPos + ctx.numPlayers) % ctx.numPlayers;
+      if (G.lastPos >= 0 && rel(ctx.playOrderPos) <= rel(G.lastPos)) {
         G.round += 1;
         turnUpEvent(G, ctx, random, ctx.currentPlayer);
       }
@@ -266,7 +271,7 @@ export const CruiseCaper: Game<CruiseCaperState> = {
       beginTurn(G, ctx);
     },
     order: {
-      first: () => 0,
+      first: ({ G }) => G.firstPos,
       next: ({ G, ctx }) => {
         for (let k = 1; k <= ctx.numPlayers; k++) {
           const pos = (ctx.playOrderPos + k) % ctx.numPlayers;
@@ -302,9 +307,8 @@ export const CruiseCaper: Game<CruiseCaperState> = {
         if (G.task?.kind !== 'swap' || G.task.player !== playerID || a === b) return INVALID_MOVE;
         if (!SUSPECT_BY_ID[a] || !SUSPECT_BY_ID[b]) return INVALID_MOVE;
         [G.pawns[a], G.pawns[b]] = [G.pawns[b], G.pawns[a]];
-        G.log.push(`${pawnName(G, playerID)} swapped ${SUSPECT_BY_ID[a].name} and ${SUSPECT_BY_ID[b].name}.`);
+        G.log.push(`${playerName(playerID)} swapped ${SUSPECT_BY_ID[a].name} and ${SUSPECT_BY_ID[b].name}.`);
         G.task = null;
-        G.startRoom = myRoom(G, playerID);
       },
       client: false,
     },
@@ -314,27 +318,31 @@ export const CruiseCaper: Game<CruiseCaperState> = {
       move: ({ G, playerID, events }: Args, target: string) => {
         if (G.task?.kind !== 'inspectTarget' || G.task.player !== playerID) return INVALID_MOVE;
         if (target === playerID || !G.players[target]) return INVALID_MOVE;
-        G.log.push(`${pawnName(G, playerID)} called ${pawnName(G, target)}'s player for inspection.`);
+        G.log.push(`${playerName(playerID)} called ${playerName(target)} for inspection.`);
         startInspection(G, events, playerID, target);
       },
       client: false,
     },
 
-    /** Move your pawn to any room within your remaining steps. */
-    move: ({ G, playerID }: Args, to: RoomId) => {
+    /** Spend steps moving any character to a room it can reach. Call again to move more characters. */
+    move: ({ G, playerID }: Args, pawn: SuspectId, to: RoomId) => {
       const p = G.players[playerID];
       if (p.eliminated || busy(G) || G.collected || G.investigated) return INVALID_MOVE;
-      const route = routesFrom(myRoom(G, playerID), moveRules(G))[to];
+      if (!SUSPECT_BY_ID[pawn] || G.frozen.includes(pawn)) return INVALID_MOVE;
+      const from = G.pawns[pawn];
+      const route = routesFrom(from, moveRules(G))[to];
       if (!route || route.steps === 0 || route.steps > G.stepsLeft) return INVALID_MOVE;
+      if (moveEarns(G, pawn, from, to, route.lift)) G.earned = true;
+      if (to === LEDGER_ROOM) G.movedIntoLedger = true;
       G.stepsLeft -= route.steps;
-      G.rodeLift ||= route.lift;
-      G.pawns[p.pawn] = to;
+      G.pawns[pawn] = to;
+      G.log.push(`${playerName(playerID)} moved ${SUSPECT_BY_ID[pawn].name} to the ${ROOM_BY_ID[to].name}.`);
     },
 
     /** Take a question card from the bank (index) or the deck ('deck') if your move met the event's reward. */
     collect: {
       move: ({ G, playerID, random }: Args, from: number | 'deck') => {
-        if (G.players[playerID].eliminated || busy(G) || G.collected || G.investigated || !rewardMet(G, playerID)) return INVALID_MOVE;
+        if (G.players[playerID].eliminated || busy(G) || G.collected || G.investigated || !rewardMet(G)) return INVALID_MOVE;
         let card: QCard | undefined;
         if (from === 'deck') card = drawQuestion(G, random);
         else card = G.bank.splice(from, 1)[0];
@@ -342,7 +350,7 @@ export const CruiseCaper: Game<CruiseCaperState> = {
         G.players[playerID].questions.push(card);
         G.collected = true;
         G.stepsLeft = 0;
-        G.log.push(`${pawnName(G, playerID)} earned a question card${from === 'deck' ? ' from the deck' : `: ${QUESTION_BY_KIND[qKind(card)].name}`}.`);
+        G.log.push(`${playerName(playerID)} earned a question card${from === 'deck' ? ' from the deck' : `: ${QUESTION_BY_KIND[qKind(card)].name}`}.`);
       },
       client: false,
     },
@@ -376,7 +384,7 @@ export const CruiseCaper: Game<CruiseCaperState> = {
         const n = countMatching(G.players[target].hand, traits);
         const answer = tally ? n : n > 0;
         G.asks.push({ asker: playerID, target, traits, tally, answer });
-        G.log.push(`${pawnName(G, playerID)} asked ${pawnName(G, target)}: “${questionText(traits, tally)}” ${tally ? n : n > 0 ? 'Yes.' : 'No.'}`);
+        G.log.push(`${playerName(playerID)} asked ${playerName(target)}: “${questionText(traits, tally)}” ${tally ? n : n > 0 ? 'Yes.' : 'No.'}`);
         me.questions = me.questions.filter((c) => !played.includes(c));
         G.questionDiscard.push(...played);
         me.lastAsked = target;
@@ -391,20 +399,20 @@ export const CruiseCaper: Game<CruiseCaperState> = {
     /** Instead of asking: in the Purser's Office, look at a random card from another player's hand. */
     inspectLedger: {
       move: ({ G, playerID, random }: Args, target: string) => {
-        if (G.players[playerID].eliminated || busy(G) || G.investigated || !ledgerOpen(G, playerID)) return INVALID_MOVE;
+        if (G.players[playerID].eliminated || busy(G) || G.investigated || !ledgerOpen(G)) return INVALID_MOVE;
         if (target === playerID || !G.players[target]) return INVALID_MOVE;
         G.investigated = true;
         G.collected = true;
         G.stepsLeft = 0;
-        G.log.push(`${pawnName(G, playerID)} inspected the safe ledger against ${pawnName(G, target)}'s player.`);
+        G.log.push(`${playerName(playerID)} inspected the safe ledger against ${playerName(target)}.`);
         const hand = G.players[target].hand;
         if (hand.length === 0) {
-          G.players[playerID].clues.push(`${pawnName(G, target)}'s player has no cards.`);
+          G.players[playerID].clues.push(`${playerName(target)} has no cards.`);
           return;
         }
         const card = hand[random.Die(hand.length) - 1];
-        G.players[playerID].clues.push(`The ledger shows ${pawnName(G, target)}'s player holds ${SUSPECT_BY_ID[card].name}.`);
-        G.players[target].clues.push(`${pawnName(G, playerID)}'s player saw ${SUSPECT_BY_ID[card].name} in your hand via the ledger.`);
+        G.players[playerID].clues.push(`The ledger shows ${playerName(target)} holds ${SUSPECT_BY_ID[card].name}.`);
+        G.players[target].clues.push(`${playerName(playerID)} saw ${SUSPECT_BY_ID[card].name} in your hand via the ledger.`);
       },
       client: false,
     },
@@ -416,13 +424,13 @@ export const CruiseCaper: Game<CruiseCaperState> = {
         if (p.eliminated || p.accused || busy(G) || !G.envelope) return INVALID_MOVE;
         if (names.length !== G.thiefCount || new Set(names).size !== names.length) return INVALID_MOVE;
         p.accused = true;
-        G.log.push(`${pawnName(G, playerID)} accused ${names.map((n) => SUSPECT_BY_ID[n].name).join(', ')}.`);
+        G.log.push(`${playerName(playerID)} accused ${names.map((n) => SUSPECT_BY_ID[n].name).join(', ')}.`);
         const right = names.every((n) => G.envelope!.includes(n));
         if (right) {
-          G.log.push(`Correct! ${pawnName(G, playerID)} caught the ${G.thiefCount === 1 ? 'thief' : 'thieves'} and recovered the Lucky Star Sapphires.`);
+          G.log.push(`Correct! ${playerName(playerID)} caught the ${G.thiefCount === 1 ? 'thief' : 'thieves'} and recovered the Lucky Star Sapphires.`);
         } else {
           p.eliminated = true;
-          G.log.push(`Wrong. ${pawnName(G, playerID)} is out of the running.`);
+          G.log.push(`Wrong. ${playerName(playerID)} is out of the running.`);
           events.endTurn();
         }
       },

@@ -115,3 +115,8 @@ h4.sub:first-child { margin-top: 0; }
 .note-row .mine { margin-left: auto; }
 .accuse-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; max-height: 50vh; overflow-y: auto; }
 .room-tag { font-weight: 500; opacity: 0.7; }
+.pawn-picker { gap: 6px; }
+.pawn-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border-radius: 18px; font-size: 0.85rem; }
+.pawn-chip .dot { width: 10px; height: 10px; }
+.pawn-chip .room-tag { font-size: 0.75rem; }
+.pawn-chip.on { outline: 3px solid var(--brass); outline-offset: 1px; }

@@ -536,7 +536,7 @@ function Cat({ x, fur, inner, eye, muzzle, chest, patches }: { x: number; fur: s
 function ShipCats() {
   return (
     <group>
-      {/* Left: white with grey patches. Right: a tuxedo cat (matches the card). */}
+      {/* Left: Port, white with grey patches. Right: Starboard, with a black-and-white tuxedo coat. */}
       <Cat x={0.13} fur="#2A2826" inner="#5A5450" eye="#C9A23A" muzzle="#F4F1EA" chest="#F4F1EA" />
       <Cat x={-0.13} fur="#F4F1EA" inner="#F2B9B0" eye="#4A7FB0" patches="#8C8C8C" />
     </group>

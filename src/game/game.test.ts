@@ -25,6 +25,10 @@ function solo(numPlayers = 3, seed = 'test', event?: EventId, tweak?: (g: Cruise
         } } };
       }
       const g = CruiseCaper.setup!(ctx);
+      // Tests play from seat 0.
+      g.firstPos = 0;
+      g.eventBy = '0';
+      if (g.task) g.task.player = '0';
       tweak?.(g);
       return g;
     },
@@ -88,20 +92,37 @@ describe('setup', () => {
     }
   });
 
-  it('player 0 moves Lady Ashworth, who starts in the First-Class Suite', () => {
+  it('puts every pawn in its starting room and picks a random first player', () => {
     const g = G(solo());
-    expect(g.players['0'].pawn).toBe('ashworth');
     expect(g.pawns.ashworth).toBe('suite');
+    const firsts = new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((seed) => {
+      const c = Client({ game: { ...CruiseCaper, seed }, numPlayers: 4 });
+      c.start();
+      return c.getState()!.ctx.currentPlayer;
+    }));
+    expect(firsts.size).toBeGreaterThan(1);
   });
 });
 
 describe('turns', () => {
-  it('moves up to 3 steps', () => {
+  it('spends 4 steps in total, split among any characters', () => {
     const c = solo(3, 't', 'purser');
-    c.moves.move('engine'); // suite -> crew (lift) -> galley -> engine
+    c.moves.move('ashworth', 'engine'); // suite -> crew (lift) -> galley -> engine: 3 steps
     expect(G(c).pawns.ashworth).toBe('engine');
-    c.moves.move('cargo');
-    expect(G(c).pawns.ashworth).toBe('engine');
+    expect(G(c).stepsLeft).toBe(1);
+    c.moves.move('fairfax', 'smoking'); // library -> smoking: 1 step
+    expect(G(c).pawns.fairfax).toBe('smoking');
+    c.moves.move('kingsley', 'pursers'); // no steps left
+    expect(G(c).pawns.kingsley).toBe('smoking');
+    expect(G(c).stepsLeft).toBe(0);
+  });
+
+  it('only moves through doors between neighbouring rooms', () => {
+    const c = solo(3, 't', 'purser');
+    c.moves.move('ashworth', 'promenade'); // suite -> ballroom -> promenade: 2 steps
+    expect(G(c).stepsLeft).toBe(2);
+    c.moves.move('ashworth', 'cargo'); // promenade -> boatdeck -> pursers -> cargo would be 3
+    expect(G(c).pawns.ashworth).toBe('promenade');
   });
 
   it('asks a question with question cards and answers truthfully', () => {
@@ -145,13 +166,16 @@ describe('turns', () => {
     expect(G(c).questionDiscard).toContain('tally#9');
   });
 
-  it('safe ledger works in the Purser’s Office, not during Purser Called Away', () => {
-    // Hale's pawn starts in the Purser's Office; give seat 0 that pawn.
-    const hale = (g: CruiseCaperState) => { g.players['0'].pawn = 'hale'; };
-    const c2 = solo(3, 'l', 'powercut', hale);
-    c2.moves.inspectLedger('1');
-    expect(G(c2).players['0'].clues).toHaveLength(1);
-    const c3 = solo(3, 'l', 'purser', hale);
+  it('safe ledger opens by moving a character into the Purser’s Office, not during Purser Called Away', () => {
+    // Only after moving a character into the Purser's Office this turn.
+    const c1 = solo(3, 'l', 'telegram');
+    c1.moves.inspectLedger('1');
+    expect(G(c1).players['0'].clues).toHaveLength(0);
+    c1.moves.move('kingsley', 'pursers');
+    c1.moves.inspectLedger('1');
+    expect(G(c1).players['0'].clues).toHaveLength(1);
+    const c3 = solo(3, 'l', 'purser');
+    c3.moves.move('kingsley', 'pursers');
     c3.moves.inspectLedger('1');
     expect(G(c3).players['0'].clues).toHaveLength(0);
   });
@@ -205,39 +229,60 @@ describe('events', () => {
     expect(G(c).event).not.toBe('purser');
   });
 
-  it('Power Cut: lift out, Main Deck earns a card', () => {
+  it('Power Cut: lift out, Lower Deck pawns stuck, moving onto the Main Deck earns a card', () => {
     const c = solo(3, 'p', 'powercut');
-    c.moves.move('crew'); // lift is out
-    expect(G(c).pawns.ashworth).toBe('suite');
-    c.moves.move('library'); // suite -> ballroom -> library (stairs)
-    expect(rewardMet(G(c), '0')).toBe(true);
+    c.moves.move('cobb', 'library'); // Lower Deck pawns can't be moved
+    expect(G(c).pawns.cobb).toBe('galley');
+    c.moves.move('fairfax', 'smoking'); // moving within the Main Deck doesn't count
+    expect(rewardMet(G(c))).toBe(false);
+    c.moves.move('ashworth', 'library'); // suite -> ballroom -> library (stairs)
+    expect(rewardMet(G(c))).toBe(true);
+    expect(G(c).stepsLeft).toBe(1);
     const before = G(c).players['0'].questions.length;
     c.moves.collect(0);
     expect(G(c).players['0'].questions).toHaveLength(before + 1);
     expect(G(c).bank).toHaveLength(2);
     c.moves.endTurn();
     expect(G(c).bank).toHaveLength(3);
+    const c2 = solo(3, 'p', 'powercut');
+    c2.moves.move('ashworth', 'bridge'); // the lift is out: the long way round is 3 steps
+    expect(G(c2).stepsLeft).toBe(1);
   });
 
   it('Stairwell Crowd: stairs closed, riding the lift earns a card', () => {
     const c = solo(3, 's', 'stairwell');
-    c.moves.move('ballroom');
-    c.moves.move('library');
-    expect(G(c).pawns.ashworth).toBe('ballroom');
-    const c2 = solo(3, 's', 'stairwell');
-    c2.moves.move('bridge');
-    expect(rewardMet(G(c2), '0')).toBe(true);
+    c.moves.move('kingsley', 'pursers');
+    expect(rewardMet(G(c))).toBe(false);
+    c.moves.move('pruitt', 'library'); // stairs closed: ballroom -> suite -> bridge (lift) -> library
+    expect(G(c).pawns.pruitt).toBe('library');
+    expect(G(c).stepsLeft).toBe(0);
+    expect(rewardMet(G(c))).toBe(true);
   });
 
-  it('Dance Floor Fire Drill sends detective pawns off the Upper Deck to the Ballroom', () => {
-    const g = G(solo(3, 'f', 'firedrill'));
-    expect(g.pawns.whitcombe).toBe('ballroom'); // seat 1's detective
-    expect(g.pawns.orourke).toBe('engine'); // not a detective in 3 players
+  it('Dance Floor Fire Drill sends every pawn on the Main Deck to the Ballroom', () => {
+    const c = solo(3, 'f', 'firedrill');
+    for (const id of ['whitcombe', 'hale', 'kingsley', 'fairfax'] as const) expect(G(c).pawns[id]).toBe('ballroom');
+    expect(G(c).pawns.orourke).toBe('engine');
+    c.moves.move('fairfax', 'library'); // off the Upper Deck
+    expect(rewardMet(G(c))).toBe(true);
+  });
+
+  it('Lost Passenger List and Captain’s Inspection reward moving in with a passenger or crew member', () => {
+    const c = solo(3, 'x', 'lostlist');
+    c.moves.swapPawns('pruitt', 'pruitt'); // a pawn can't swap with itself
+    c.moves.swapPawns('mulligan', 'orourke');
+    c.moves.move('fairfax', 'smoking'); // Kingsley, a passenger, is already there
+    expect(rewardMet(G(c))).toBe(true);
+    const c2 = solo(3, 'i', 'inspection', (g) => { g.task = null; });
+    c2.moves.move('kingsley', 'library'); // Fairfax is a passenger
+    expect(rewardMet(G(c2))).toBe(false);
+    c2.moves.move('kingsley', 'bridge'); // Whitcombe is crew
+    expect(rewardMet(G(c2))).toBe(true);
   });
 
   it('Lost Passenger List: first player swaps two pawns before moving', () => {
     const c = solo(3, 'x', 'lostlist');
-    c.moves.move('ballroom');
+    c.moves.move('ashworth', 'ballroom');
     expect(G(c).pawns.ashworth).toBe('suite');
     c.moves.swapPawns('ashworth', 'orourke');
     expect(G(c).pawns.ashworth).toBe('engine');
@@ -274,8 +319,9 @@ describe('hidden information', () => {
   it('Rough Seas: only 2 steps, the Lower Deck earns a card', () => {
     const c = solo(3, 'r', 'roughseas');
     expect(G(c).stepsLeft).toBe(2);
-    c.moves.move('crew'); // one lift ride
-    expect(rewardMet(G(c), '0')).toBe(true);
+    c.moves.move('ashworth', 'crew'); // one lift ride
+    expect(rewardMet(G(c))).toBe(true);
+    c.moves.move('cobb', 'engine'); // only 1 step left; already used
   });
 
   it('Midnight Buffet sends every pawn on the Lower Deck to the Galley', () => {
@@ -286,8 +332,8 @@ describe('hidden information', () => {
 
   it('Wireless Telegram: the first player may ask one extra question', () => {
     const c = solo(3, 'w', 'telegram', (g) => { g.players['0'].questions = ['kid#1', 'adult#1', 'senior#1']; });
-    c.moves.move('bridge');
-    expect(rewardMet(G(c), '0')).toBe(true);
+    c.moves.move('ashworth', 'bridge');
+    expect(rewardMet(G(c))).toBe(true);
     c.moves.ask('1', ['kid#1']);
     c.moves.ask('1', ['adult#1']);
     c.moves.ask('1', ['senior#1']); // no third question

@@ -113,7 +113,7 @@ export const SUSPECTS: Suspect[] = [
   { id: 'kingsley', name: 'Jasper Kingsley', title: 'Society Reporter', start: 'smoking', bio: "A society reporter hunting for a scandal to put on the front page of his newspaper.", color: '#8c6a48', age: 'adult', sex: ['male'], role: 'passenger' },
   { id: 'pruitt', name: 'Agnes Pruitt', title: 'Head Stewardess', start: 'ballroom', bio: "The strict Head Stewardess. Not a speck of dust, or a missing teaspoon, escapes her.", color: '#555049', age: 'senior', sex: ['female'], role: 'crew' },
   { id: 'fairfax', name: 'Colonel Reginald Fairfax', title: 'Retired Colonel', start: 'library', bio: "A retired army officer with a monocle, a walking stick and endless tales of the old days.", color: '#8f1720', age: 'senior', sex: ['male'], role: 'passenger' },
-  { id: 'cats', name: 'Port & Starboard', title: "The Ship's Cats", start: 'galley', bio: "The ship's cats. Port is white with grey patches, Starboard wears a tuxedo. Both are mousers.", color: '#2a2826', age: null, sex: ['male', 'female'], role: 'crew' },
+  { id: 'cats', name: 'Port & Starboard', title: "The Ship's Cats", start: 'galley', bio: "The ship's cats. Port is white with grey patches, Starboard has a tuxedo coat. Both are mousers.", color: '#2a2826', age: null, sex: ['male', 'female'], role: 'crew' },
 ];
 
 export const SUSPECT_BY_ID = Object.fromEntries(SUSPECTS.map((s) => [s.id, s])) as Record<SuspectId, Suspect>;
@@ -198,19 +198,20 @@ export interface GameEvent {
   id: EventId;
   name: string;
   effect: string;
+  /** Completes "take a question card if you move a character ...". */
   reward: string;
 }
 
 export const EVENTS: GameEvent[] = [
-  { id: 'powercut', name: 'Power Cut', effect: 'The lift is out. Pawns on the Lower Deck when the card is turned up skip their next move.', reward: 'end your move on the Main Deck' },
-  { id: 'purser', name: 'Purser Called Away', effect: 'Nobody can inspect the safe ledger.', reward: 'end your move in the Library or the Smoking Room' },
-  { id: 'firedrill', name: 'Dance Floor Fire Drill', effect: 'Every detective pawn not on the Upper Deck moves to the Ballroom.', reward: 'leave the Upper Deck' },
-  { id: 'stairwell', name: 'Stairwell Crowd', effect: 'Neither stairway can be used. Only the lift runs.', reward: 'ride the lift' },
-  { id: 'lostlist', name: 'Lost Passenger List', effect: 'The first player swaps any two character pawns on the board.', reward: 'end your move in a room with a passenger pawn' },
-  { id: 'inspection', name: 'Captain’s Inspection', effect: 'The first player names another player, who must show one character card face up to everyone.', reward: 'end your move in a room with a crew pawn' },
-  { id: 'roughseas', name: 'Rough Seas', effect: 'The ship pitches and rolls. Every detective moves only 2 steps this round.', reward: 'end your move on the Lower Deck' },
-  { id: 'buffet', name: 'Midnight Buffet', effect: 'The Galley is serving supper. Every character pawn on the Lower Deck moves to the Galley.', reward: 'end your move in the Galley' },
-  { id: 'telegram', name: 'Wireless Telegram', effect: 'A message from shore! The first player may ask one extra question this round.', reward: 'end your move on the Captain’s Bridge' },
+  { id: 'powercut', name: 'Power Cut', effect: 'The lift is out. Pawns on the Lower Deck when the card is turned up can’t be moved.', reward: 'onto the Main Deck' },
+  { id: 'purser', name: 'Purser Called Away', effect: 'Nobody can inspect the safe ledger.', reward: 'into the Library or the Smoking Room' },
+  { id: 'firedrill', name: 'Dance Floor Fire Drill', effect: 'Every pawn on the Main Deck moves to the Ballroom.', reward: 'off the Upper Deck' },
+  { id: 'stairwell', name: 'Stairwell Crowd', effect: 'Neither stairway can be used. Only the lift runs.', reward: 'by lift' },
+  { id: 'lostlist', name: 'Lost Passenger List', effect: 'The first player swaps any two character pawns on the board.', reward: 'into a room where a passenger already is' },
+  { id: 'inspection', name: 'Captain’s Inspection', effect: 'The first player names another player, who must show one character card face up to everyone.', reward: 'into a room where a crew member already is' },
+  { id: 'roughseas', name: 'Rough Seas', effect: 'The ship pitches and rolls. Each player has only 2 steps to spend.', reward: 'onto the Lower Deck' },
+  { id: 'buffet', name: 'Midnight Buffet', effect: 'The Galley is serving supper. Every pawn on the Lower Deck moves to the Galley.', reward: 'into the Galley' },
+  { id: 'telegram', name: 'Wireless Telegram', effect: 'A message from shore. On their turn, the first player may ask one extra question.', reward: 'onto the Captain’s Bridge' },
 ];
 
 export const EVENT_BY_ID = Object.fromEntries(EVENTS.map((e) => [e.id, e])) as Record<EventId, GameEvent>;
@@ -218,7 +219,8 @@ export const EVENT_BY_ID = Object.fromEntries(EVENTS.map((e) => [e.id, e])) as R
 // ---- Movement ----
 
 export const LEDGER_ROOM: RoomId = 'pursers';
-export const STEPS_PER_TURN = 3;
+/** Steps a player spends each turn, split among any characters. */
+export const STEPS_PER_TURN = 4;
 export const BANK_SIZE = 3;
 export const MAX_QUESTIONS = 5;
 

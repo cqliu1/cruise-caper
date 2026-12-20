@@ -32,8 +32,11 @@ interface ShipProps {
   pawns: Record<SuspectId, RoomId>;
   currentRoom?: RoomId;
   reachable: Set<RoomId>;
-  mySuspect?: SuspectId;
+  /** The character picked to move: ringed on the board. */
+  selected?: SuspectId | null;
   onRoomClick: (room: RoomId) => void;
+  /** Tapping a pawn picks it to move. */
+  onPawnClick?: (suspect: SuspectId) => void;
 }
 
 function Room({ id, highlight, current, onClick }: { id: RoomId; highlight: boolean; current: boolean; onClick: () => void }) {
@@ -69,7 +72,7 @@ function Room({ id, highlight, current, onClick }: { id: RoomId; highlight: bool
   );
 }
 
-function Pawn({ suspect, room, index, mine }: { suspect: SuspectId; room: RoomId; index: number; mine: boolean }) {
+function Pawn({ suspect, room, index, mine, onClick }: { suspect: SuspectId; room: RoomId; index: number; mine: boolean; onClick?: () => void }) {
   const [x, y] = roomPosition(room);
   // Up to 4 pawns a row; front rows first so they stay visible.
   const col = index % 4;
@@ -78,7 +81,7 @@ function Pawn({ suspect, room, index, mine }: { suspect: SuspectId; room: RoomId
   const pz = [0.5, -0.1, -0.7, 1.0][row % 4];
   return (
     <group position={[px, y + ROOM_H, pz]}>
-      <group scale={1.5}>
+      <group scale={1.5} onClick={onClick && ((e) => { e.stopPropagation(); onClick(); })}>
         <Character suspect={suspect} />
       </group>
       {mine && (
@@ -162,7 +165,7 @@ function CameraFit() {
   return null;
 }
 
-export function Ship3D({ pawns, currentRoom, reachable, mySuspect, onRoomClick }: ShipProps) {
+export function Ship3D({ pawns, currentRoom, reachable, selected, onRoomClick, onPawnClick }: ShipProps) {
   const pawnsByRoom = useMemo(() => {
     const m = new Map<RoomId, SuspectId[]>();
     for (const s of SUSPECTS) {
@@ -191,7 +194,7 @@ export function Ship3D({ pawns, currentRoom, reachable, mySuspect, onRoomClick }
           />
         ))}
         {[...pawnsByRoom.entries()].flatMap(([room, list]) =>
-          list.map((s, i) => <Pawn key={s} suspect={s} room={room} index={i} mine={s === mySuspect} />),
+          list.map((s, i) => <Pawn key={s} suspect={s} room={room} index={i} mine={s === selected} onClick={onPawnClick && (() => onPawnClick(s))} />),
         )}
       </group>
       <OrbitControls enablePan={false} minDistance={7} maxDistance={36} maxPolarAngle={Math.PI / 2.05} target={[0, 0.8, 0]} />

@@ -48,7 +48,7 @@ npm test
 - 2 to 6 players. 13 characters, each with an age, sex and role (the ship's cats have no age, count as male and female, and are crew).
 - The sealed envelope holds 1 thief, or 3 thieves in a two-player game. The other character cards are dealt; none of them is a thief.
 - Each round turns up an event that changes the rules and says how to earn question cards.
-- On your turn: move up to 3 steps (stairs one deck per step, the lift any deck in one step), take a question card if you met the event's reward, then ask one player one question using the trait cards you play (add a Purser's Tally to ask "how many"), or inspect the safe ledger in the Purser's Office.
+- Nobody owns a pawn. On your turn: spend 4 steps moving any characters, split however you like (through a door to the next room on the same deck, one flight of stairs, or one lift ride to any deck), take a question card if one of your moves met the event's reward, then ask one player one question using the trait cards you play (add a Purser's Tally to ask "how many"), or inspect the safe ledger if you moved a character into the Purser's Office.
 - One accusation per player. Wrong means you're out; the last detective standing wins.
 - Add `?lineup` to the URL for a close-up of all 13 character pawns.
 

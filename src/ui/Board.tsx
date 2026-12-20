@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { BoardProps } from 'boardgame.io/react';
 import {
   type CruiseCaperState, type GameOver,
-  askable, ledgerOpen, moveRules, pawnName, rewardMet,
+  askable, ledgerOpen, moveRules, movable, playerName, rewardMet,
 } from '../game/game';
 import {
   EVENT_BY_ID, QUESTION_BY_KIND, ROOM_BY_ID, SUSPECTS, SUSPECT_BY_ID, MAX_QUESTIONS,
@@ -82,24 +82,25 @@ export function Board({ G, ctx, moves, playerID, matchID, passAndPlay, onSwitchS
   const [accusing, setAccusing] = useState(false);
   const [accused, setAccused] = useState<SuspectId[]>([]);
   const [discarding, setDiscarding] = useState<QCard[]>([]);
+  const [moving, setMoving] = useState<SuspectId | null>(null);
 
   const me = playerID != null ? G.players[playerID] : undefined;
   const myTurn = !gameover && playerID === ctx.currentPlayer && !stagePlayer;
-  const room: RoomId | undefined = me ? G.pawns[me.pawn] : undefined;
+  const room: RoomId | undefined = moving ? G.pawns[moving] : undefined;
   const others = ctx.playOrder.filter((id) => id !== playerID);
   const event = EVENT_BY_ID[G.event];
   const myTask = G.task && G.task.player === playerID ? G.task : null;
 
   // Clear the question cards picked when the turn changes.
-  useEffect(() => { setPicked([]); setDiscarding([]); }, [ctx.turn]);
+  useEffect(() => { setPicked([]); setDiscarding([]); setMoving(null); }, [ctx.turn]);
 
   const reachable = useMemo(() => {
     const set = new Set<RoomId>();
-    if (!myTurn || !room || G.collected || G.investigated || G.task || me?.eliminated) return set;
+    if (!myTurn || !room || !moving || G.frozen.includes(moving) || G.collected || G.investigated || G.task || me?.eliminated) return set;
     const d = distancesFrom(room, moveRules(G));
     for (const [r, n] of Object.entries(d)) if (n! > 0 && n! <= G.stepsLeft) set.add(r as RoomId);
     return set;
-  }, [myTurn, room, G.collected, G.investigated, G.task, G.stepsLeft, me?.eliminated, G.event]);
+  }, [myTurn, room, moving, G.frozen, G.collected, G.investigated, G.task, G.stepsLeft, me?.eliminated, G.event]);
 
   // Pass-and-play curtain: hide everything until the right person holds the device.
   if (passAndPlay && !gameover && playerID !== seatNeeded) {
@@ -107,7 +108,7 @@ export function Board({ G, ctx, moves, playerID, matchID, passAndPlay, onSwitchS
       <div className="curtain">
         <div className="curtain-box">
           <p className="eyebrow">Pass the device</p>
-          <h2>{pawnName(G, seatNeeded)}</h2>
+          <h2>{playerName(seatNeeded)}</h2>
           <p>{stagePlayer ? 'You have a card to show.' : 'It’s your turn.'} Make sure nobody else is looking.</p>
           <button className="primary" onClick={() => onSwitchSeat?.(seatNeeded)}>I’m ready</button>
         </div>
@@ -115,14 +116,15 @@ export function Board({ G, ctx, moves, playerID, matchID, passAndPlay, onSwitchS
     );
   }
 
-  if (!me || !room) {
+  if (!me) {
     return <div className="curtain"><div className="curtain-box"><p>Spectating…</p></div></div>;
   }
 
+  const canMove = myTurn && !me.eliminated && !G.task && !G.collected && !G.investigated && G.stepsLeft > 0;
   const canInvestigate = myTurn && !me.eliminated && !G.investigated && !G.task;
   /** Wireless Telegram lets the first player ask a second question. */
   const canAsk = myTurn && !me.eliminated && !G.task && (!G.investigated || G.extraAsk);
-  const canCollect = myTurn && !me.eliminated && !G.collected && !G.investigated && !G.task && rewardMet(G, playerID!);
+  const canCollect = myTurn && !me.eliminated && !G.collected && !G.investigated && !G.task && rewardMet(G);
   const targets = askable(G, ctx, playerID!);
   const askTarget = targets.includes(target) ? target : targets[0];
   const traits = [...new Set(picked.map(qKind).filter((k) => k !== 'tally'))] as Trait[];
@@ -139,8 +141,9 @@ export function Board({ G, ctx, moves, playerID, matchID, passAndPlay, onSwitchS
           pawns={G.pawns}
           currentRoom={room}
           reachable={reachable}
-          mySuspect={me.pawn}
-          onRoomClick={(r) => reachable.has(r) && moves.move(r)}
+          selected={moving}
+          onRoomClick={(r) => moving && reachable.has(r) && moves.move(moving, r)}
+          onPawnClick={(s) => canMove && setMoving(s)}
         />
         <div className="ship-hint">Drag to turn the ship · pinch or scroll to zoom</div>
       </div>
@@ -148,10 +151,9 @@ export function Board({ G, ctx, moves, playerID, matchID, passAndPlay, onSwitchS
       <aside className="panel">
         <header className="panel-head">
           <div className="who">
-            <span className="dot" style={{ background: SUSPECT_BY_ID[me.pawn].color }} />
             <div>
-              <div className="who-name">{SUSPECT_BY_ID[me.pawn].name}</div>
-              <div className="who-room">{ROOM_BY_ID[room].name} · {ROOM_BY_ID[room].deck} deck</div>
+              <div className="who-name">{playerName(playerID!)}</div>
+              <div className="who-room">{me.hand.length} character card{me.hand.length === 1 ? '' : 's'} · {me.questions.length} question card{me.questions.length === 1 ? '' : 's'}</div>
             </div>
           </div>
           {onLeave && <button className="link" onClick={onLeave}>Leave</button>}
@@ -161,13 +163,13 @@ export function Board({ G, ctx, moves, playerID, matchID, passAndPlay, onSwitchS
           <div className="event-bar">
             <div><span className="eyebrow">Round {G.round} event</span> <b>{event.name}</b></div>
             <div className="small">{event.effect}</div>
-            <div className="small">Reward: take a question card if you {event.reward}.</div>
+            <div className="small">Reward: take a question card if you move a character {event.reward}.</div>
           </div>
         )}
 
         {gameover ? (
           <section className="status win">
-            <h3>{gameover.winner != null ? `${pawnName(G, gameover.winner)} solved the caper!` : 'The thief slipped ashore.'}</h3>
+            <h3>{gameover.winner != null ? `${playerName(gameover.winner)} solved the caper!` : 'The thief slipped ashore.'}</h3>
             <p>The envelope held <b>{gameover.solution.map((s) => SUSPECT_BY_ID[s].name).join(', ')}</b>.</p>
             {onLeave && <button className="primary" onClick={onLeave}>New game</button>}
           </section>
@@ -197,7 +199,7 @@ export function Board({ G, ctx, moves, playerID, matchID, passAndPlay, onSwitchS
             <p>Name a player. They show one character card face up to everyone.</p>
             <div className="row">
               <select value={inspectTarget} onChange={(e) => setInspectWho(e.target.value)}>
-                {others.map((id) => <option key={id} value={id}>{pawnName(G, id)}</option>)}
+                {others.map((id) => <option key={id} value={id}>{playerName(id)}</option>)}
               </select>
               <button className="primary" onClick={() => moves.inspect(inspectTarget)}>Inspect</button>
             </div>
@@ -207,11 +209,32 @@ export function Board({ G, ctx, moves, playerID, matchID, passAndPlay, onSwitchS
             <h3>Your turn</h3>
             {me.eliminated ? <p>You are out of the running.</p> : (
               <>
-                {!G.investigated && !G.collected && (
-                  <p className="small">
-                    {G.stepsLeft > 0 ? `Tap a gold room to move (${G.stepsLeft} step${G.stepsLeft === 1 ? '' : 's'} left).` : 'No steps left.'}
-                  </p>
+                {canMove && (
+                  <div className="action">
+                    <div className="action-title">Move characters ({G.stepsLeft} step{G.stepsLeft === 1 ? '' : 's'} left)</div>
+                    <p className="small">
+                      {moving
+                        ? `Tap a gold room to move ${SUSPECT_BY_ID[moving].name}, or pick another character.`
+                        : 'Pick any character (here or on the ship), then tap a gold room. Split your steps among as many characters as you like.'}
+                    </p>
+                    <div className="row pawn-picker">
+                      {SUSPECTS.map((x) => (
+                        <button
+                          key={x.id}
+                          className={`pawn-chip${moving === x.id ? ' on' : ''}`}
+                          disabled={!movable(G).includes(x.id)}
+                          title={G.frozen.includes(x.id) ? 'Stuck below decks in the Power Cut' : ROOM_BY_ID[G.pawns[x.id]].name}
+                          onClick={() => setMoving(moving === x.id ? null : x.id)}
+                        >
+                          <span className="dot" style={{ background: x.color }} />
+                          {x.id === 'cats' ? 'The cats' : x.name.replace(/^(Lady|Colonel) /, '').split(' ')[0]}
+                          <span className="room-tag">{ROOM_BY_ID[G.pawns[x.id]].name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
+                {!canMove && !G.investigated && !G.collected && G.stepsLeft === 0 && <p className="small">No steps left.</p>}
 
                 {canCollect && (
                   <div className="action reward">
@@ -238,7 +261,7 @@ export function Board({ G, ctx, moves, playerID, matchID, passAndPlay, onSwitchS
                     )}
                     <div className="row">
                       <select value={askTarget} onChange={(e) => setTarget(e.target.value)}>
-                        {targets.map((id) => <option key={id} value={id}>{pawnName(G, id)}’s player</option>)}
+                        {targets.map((id) => <option key={id} value={id}>{playerName(id)}</option>)}
                       </select>
                     </div>
                     {traits.length > 0 && <p className="question">“{questionText(traits, tally)}”</p>}
@@ -251,16 +274,16 @@ export function Board({ G, ctx, moves, playerID, matchID, passAndPlay, onSwitchS
                   </div>
                 )}
 
-                {canInvestigate && ledgerOpen(G, playerID!) && (
+                {canInvestigate && ledgerOpen(G) && (
                   <div className="action">
                     <div className="action-title">Or inspect the safe ledger</div>
                     <p className="small">See one random character card from a player’s hand.</p>
                     <div className="row">
-                      {others.map((id) => <button key={id} onClick={() => moves.inspectLedger(id)}>{pawnName(G, id)}’s player</button>)}
+                      {others.map((id) => <button key={id} onClick={() => moves.inspectLedger(id)}>{playerName(id)}</button>)}
                     </div>
                   </div>
                 )}
-                {myTurn && room === 'pursers' && G.event === 'purser' && <p className="small">The purser has been called away: no ledger this round.</p>}
+                {myTurn && G.movedIntoLedger && G.event === 'purser' && <p className="small">The purser has been called away: no ledger this round.</p>}
 
                 {extra > 0 && (
                   <div className="action">
@@ -283,7 +306,7 @@ export function Board({ G, ctx, moves, playerID, matchID, passAndPlay, onSwitchS
         ) : (
           <section className="status muted">
             <h3>
-              {G.task ? `Waiting for ${pawnName(G, G.task.player)}’s player` : `${pawnName(G, ctx.currentPlayer)}’s turn`}
+              {G.task ? `Waiting for ${playerName(G.task.player)}` : `${playerName(ctx.currentPlayer)}’s turn`}
             </h3>
             {me.eliminated && <p>You are out of the running, but you still answer questions.</p>}
           </section>
@@ -308,7 +331,7 @@ export function Board({ G, ctx, moves, playerID, matchID, passAndPlay, onSwitchS
               {G.faceUp.length > 0 && (
                 <>
                   <h4 className="sub">Face up on the table</h4>
-                  <div className="hand">{G.faceUp.map((f) => <CharacterCard key={f.card} id={f.card} note={`${pawnName(G, f.by)}’s player`} />)}</div>
+                  <div className="hand">{G.faceUp.map((f) => <CharacterCard key={f.card} id={f.card} note={playerName(f.by)} />)}</div>
                 </>
               )}
               {me.clues.length > 0 && (
@@ -324,7 +347,7 @@ export function Board({ G, ctx, moves, playerID, matchID, passAndPlay, onSwitchS
             <ol className="list">
               {[...G.asks].reverse().map((a, i) => (
                 <li key={i}>
-                  <b>{pawnName(G, a.asker)}</b> → <b>{pawnName(G, a.target)}</b>: {questionText(a.traits, a.tally)}{' '}
+                  <b>{playerName(a.asker)}</b> → <b>{playerName(a.target)}</b>: {questionText(a.traits, a.tally)}{' '}
                   <b>{typeof a.answer === 'number' ? a.answer : a.answer ? 'Yes' : 'No'}</b>
                 </li>
               ))}
