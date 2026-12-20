@@ -1,6 +1,7 @@
 import { Canvas, useThree } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import { useEffect, useMemo, useState } from 'react';
+import { Character } from './Characters';
 import {
   CONNECTIONS, DECKS, ROOMS, ROOM_BY_ID, SUSPECTS,
   type RoomId, type SuspectId, hidingInRoom,
@@ -8,7 +9,7 @@ import {
 
 const ROOM_W = 3;
 const ROOM_D = 2.4;
-const ROOM_H = 0.7;
+const ROOM_H = 0.35;
 const GAP = 0.25;
 const DECK_GAP = 2.1;
 
@@ -69,24 +70,18 @@ function Room({ id, highlight, current, onClick }: { id: RoomId; highlight: bool
 
 function Pawn({ suspect, room, index, mine }: { suspect: SuspectId; room: RoomId; index: number; mine: boolean }) {
   const [x, y] = roomPosition(room);
-  const s = SUSPECTS.find((p) => p.id === suspect)!;
   const col = index % 3;
   const row = Math.floor(index / 3);
-  const px = x + (col - 1) * 0.7;
-  const pz = 0.3 + row * 0.6;
+  const px = x + (col - 1) * 0.85;
+  const pz = 0.45 + row * 0.55;
   return (
     <group position={[px, y + ROOM_H, pz]}>
-      <mesh position={[0, 0.28, 0]} castShadow>
-        <cylinderGeometry args={[0.13, 0.22, 0.56, 20]} />
-        <meshStandardMaterial color={s.color} />
-      </mesh>
-      <mesh position={[0, 0.66, 0]} castShadow>
-        <sphereGeometry args={[0.16, 20, 16]} />
-        <meshStandardMaterial color={s.color} />
-      </mesh>
+      <group scale={1.5}>
+        <Character suspect={suspect} />
+      </group>
       {mine && (
         <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.26, 0.34, 32]} />
+          <ringGeometry args={[0.32, 0.4, 32]} />
           <meshBasicMaterial color={BRASS} />
         </mesh>
       )}
@@ -130,7 +125,7 @@ function Hull() {
     <group>
       {DECKS.map((d) => (
         <mesh key={d.id} position={[0, d.level * DECK_GAP - 0.06, 0]} receiveShadow>
-          <boxGeometry args={[length, 0.12, ROOM_D + 1.4]} />
+          <boxGeometry args={[length, 0.12, ROOM_D + 0.5]} />
           <meshStandardMaterial color={d.level === 0 ? '#2b3a5c' : '#22304f'} />
         </mesh>
       ))}
