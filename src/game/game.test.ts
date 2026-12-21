@@ -46,7 +46,7 @@ describe('ship layout', () => {
     const d = distancesFrom('suite');
     expect(d.crew).toBe(1);
     expect(distancesFrom('ballroom').galley).toBe(2);
-    expect(Object.keys(d)).toHaveLength(12);
+    expect(Object.keys(d)).toHaveLength(17);
   });
 });
 
@@ -107,22 +107,38 @@ describe('setup', () => {
 describe('turns', () => {
   it('spends 4 steps in total, split among any characters', () => {
     const c = solo(3, 't', 'purser');
-    c.moves.move('ashworth', 'engine'); // suite -> crew (lift) -> galley -> engine: 3 steps
+    c.moves.move('ashworth', 'engine'); // suite -> crew (lift) -> engine: 2 steps
     expect(G(c).pawns.ashworth).toBe('engine');
-    expect(G(c).stepsLeft).toBe(1);
+    expect(G(c).stepsLeft).toBe(2);
     c.moves.move('fairfax', 'smoking'); // library -> smoking: 1 step
+    c.moves.move('kingsley', 'pursers'); // smoking -> pursers: 1 step
     expect(G(c).pawns.fairfax).toBe('smoking');
-    c.moves.move('kingsley', 'pursers'); // no steps left
-    expect(G(c).pawns.kingsley).toBe('smoking');
+    expect(G(c).pawns.kingsley).toBe('pursers');
     expect(G(c).stepsLeft).toBe(0);
+    c.moves.move('mulligan', 'engine'); // no steps left
+    expect(G(c).pawns.mulligan).toBe('cargo');
   });
 
-  it('only moves through doors between neighbouring rooms', () => {
+  it('only moves through doors, following the ship board', () => {
+    const d = (a: Parameters<typeof distancesFrom>[0]) => distancesFrom(a);
+    // Upper rooms connect only through the Boat Deck, which wraps round the stern but not the bow.
+    expect(d('suite').ballroom).toBe(3); // suite -> fore stbd -> mid stbd -> ballroom
+    expect(d('suite').promenade).toBe(4);
+    expect(d('boat_fs').boat_fp).toBe(2); // through the suite
+    expect(d('boat_as').boat_ap).toBe(1); // round the stern
+    // The Purser's Office is a dead end off the Smoking Room, where the aft stairs now land.
+    expect(d('library').pursers).toBe(2);
+    expect(d('pursers').cargo).toBe(2);
+    expect(d('pursers').boat_ap).toBe(2);
+    // The Engine Room is the Lower Deck hub: no Crew Quarters-Galley door.
+    expect(d('crew').galley).toBe(2);
     const c = solo(3, 't', 'purser');
-    c.moves.move('ashworth', 'promenade'); // suite -> ballroom -> promenade: 2 steps
-    expect(G(c).stepsLeft).toBe(2);
-    c.moves.move('ashworth', 'cargo'); // promenade -> boatdeck -> pursers -> cargo would be 3
-    expect(G(c).pawns.ashworth).toBe('promenade');
+    c.moves.move('clementine', 'promenade'); // aft starboard -> promenade: 1 step
+    expect(G(c).pawns.clementine).toBe('promenade');
+    c.moves.move('ashworth', 'promenade'); // 4 steps round the Boat Deck, only 3 left
+    expect(G(c).pawns.ashworth).toBe('suite');
+    c.moves.move('pruitt', 'promenade'); // ballroom -> mid stbd -> aft stbd -> promenade: 3 steps
+    expect(G(c).pawns.pruitt).toBe('promenade');
   });
 
   it('asks a question with question cards and answers truthfully', () => {
@@ -235,9 +251,9 @@ describe('events', () => {
     expect(G(c).pawns.cobb).toBe('galley');
     c.moves.move('fairfax', 'smoking'); // moving within the Main Deck doesn't count
     expect(rewardMet(G(c))).toBe(false);
-    c.moves.move('ashworth', 'library'); // suite -> ballroom -> library (stairs)
+    c.moves.move('pruitt', 'library'); // ballroom -> library (stairs)
     expect(rewardMet(G(c))).toBe(true);
-    expect(G(c).stepsLeft).toBe(1);
+    expect(G(c).stepsLeft).toBe(2);
     const before = G(c).players['0'].questions.length;
     c.moves.collect(0);
     expect(G(c).players['0'].questions).toHaveLength(before + 1);
@@ -245,17 +261,18 @@ describe('events', () => {
     c.moves.endTurn();
     expect(G(c).bank).toHaveLength(3);
     const c2 = solo(3, 'p', 'powercut');
-    c2.moves.move('ashworth', 'bridge'); // the lift is out: the long way round is 3 steps
-    expect(G(c2).stepsLeft).toBe(1);
+    c2.moves.move('ashworth', 'bridge'); // the lift is out: the long way round is 5 steps
+    expect(G(c2).pawns.ashworth).toBe('suite');
   });
 
   it('Stairwell Crowd: stairs closed, riding the lift earns a card', () => {
     const c = solo(3, 's', 'stairwell');
     c.moves.move('kingsley', 'pursers');
     expect(rewardMet(G(c))).toBe(false);
-    c.moves.move('pruitt', 'library'); // stairs closed: ballroom -> suite -> bridge (lift) -> library
-    expect(G(c).pawns.pruitt).toBe('library');
-    expect(G(c).stepsLeft).toBe(0);
+    c.moves.move('pruitt', 'library'); // stairs closed: the way round by lift is 5 steps
+    expect(G(c).pawns.pruitt).toBe('ballroom');
+    c.moves.move('ashworth', 'crew'); // one lift ride
+    expect(G(c).stepsLeft).toBe(2);
     expect(rewardMet(G(c))).toBe(true);
   });
 
