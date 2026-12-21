@@ -16,32 +16,42 @@ export const DECKS: Deck[] = [
 export const DECK_BY_ID = Object.fromEntries(DECKS.map((d) => [d.id, d])) as Record<DeckId, Deck>;
 
 export type RoomId =
-  | 'suite' | 'ballroom' | 'promenade' | 'boatdeck'
+  | 'suite' | 'ballroom' | 'promenade'
+  | 'boat_fs' | 'boat_ms' | 'boat_as' | 'boat_fp' | 'boat_mp' | 'boat_ap'
   | 'bridge' | 'library' | 'smoking' | 'pursers'
   | 'crew' | 'galley' | 'engine' | 'cargo';
 
 export interface Room {
   id: RoomId;
   name: string;
+  /** Shorter name for labels on the 3D ship. */
+  short?: string;
   deck: DeckId;
-  /** 0 = bow, 3 = stern */
-  slot: number;
   link?: 'lift' | 'fore' | 'aft';
 }
 
+/**
+ * Seventeen rooms, as on the ship board: the Boat Deck wraps around the Upper Deck in six sections,
+ * fore, midships and aft on the starboard and port sides, and each section is a room of its own.
+ */
 export const ROOMS: Room[] = [
-  { id: 'suite', name: 'First-Class Suite', deck: 'upper', slot: 0, link: 'lift' },
-  { id: 'ballroom', name: 'Ballroom', deck: 'upper', slot: 1, link: 'fore' },
-  { id: 'promenade', name: 'Promenade', deck: 'upper', slot: 2 },
-  { id: 'boatdeck', name: 'Boat Deck', deck: 'upper', slot: 3, link: 'aft' },
-  { id: 'bridge', name: "Captain's Bridge", deck: 'main', slot: 0, link: 'lift' },
-  { id: 'library', name: 'Library', deck: 'main', slot: 1, link: 'fore' },
-  { id: 'smoking', name: 'Smoking Room', deck: 'main', slot: 2 },
-  { id: 'pursers', name: "Purser's Office", deck: 'main', slot: 3, link: 'aft' },
-  { id: 'crew', name: 'Crew Quarters', deck: 'lower', slot: 0, link: 'lift' },
-  { id: 'galley', name: 'Galley', deck: 'lower', slot: 1, link: 'fore' },
-  { id: 'engine', name: 'Engine Room', deck: 'lower', slot: 2 },
-  { id: 'cargo', name: 'Cargo Hold', deck: 'lower', slot: 3, link: 'aft' },
+  { id: 'suite', name: 'First-Class Suite', deck: 'upper', link: 'lift' },
+  { id: 'ballroom', name: 'Ballroom', deck: 'upper', link: 'fore' },
+  { id: 'promenade', name: 'Promenade', deck: 'upper' },
+  { id: 'boat_fs', name: 'Boat Deck (fore starboard)', short: 'Boat Deck · fore stbd', deck: 'upper' },
+  { id: 'boat_ms', name: 'Boat Deck (midships starboard)', short: 'Boat Deck · mid stbd', deck: 'upper' },
+  { id: 'boat_as', name: 'Boat Deck (aft starboard)', short: 'Boat Deck · aft stbd', deck: 'upper' },
+  { id: 'boat_fp', name: 'Boat Deck (fore port)', short: 'Boat Deck · fore port', deck: 'upper' },
+  { id: 'boat_mp', name: 'Boat Deck (midships port)', short: 'Boat Deck · mid port', deck: 'upper' },
+  { id: 'boat_ap', name: 'Boat Deck (aft port)', short: 'Boat Deck · aft port', deck: 'upper', link: 'aft' },
+  { id: 'bridge', name: "Captain's Bridge", deck: 'main', link: 'lift' },
+  { id: 'library', name: 'Library', deck: 'main', link: 'fore' },
+  { id: 'smoking', name: 'Smoking Room', deck: 'main', link: 'aft' },
+  { id: 'pursers', name: "Purser's Office", deck: 'main' },
+  { id: 'crew', name: 'Crew Quarters', deck: 'lower', link: 'lift' },
+  { id: 'galley', name: 'Galley', deck: 'lower', link: 'fore' },
+  { id: 'engine', name: 'Engine Room', deck: 'lower' },
+  { id: 'cargo', name: 'Cargo Hold', deck: 'lower', link: 'aft' },
 ];
 
 export const ROOM_BY_ID = Object.fromEntries(ROOMS.map((r) => [r.id, r])) as Record<RoomId, Room>;
@@ -54,22 +64,33 @@ export interface Connection {
 }
 
 export const CONNECTIONS: Connection[] = [
-  // Rooms side by side on the same deck
-  { a: 'suite', b: 'ballroom', kind: 'walk' },
-  { a: 'ballroom', b: 'promenade', kind: 'walk' },
-  { a: 'promenade', b: 'boatdeck', kind: 'walk' },
+  // Upper Deck: the three rooms open only onto the Boat Deck, one door on each side.
+  { a: 'suite', b: 'boat_fs', kind: 'walk' },
+  { a: 'suite', b: 'boat_fp', kind: 'walk' },
+  { a: 'ballroom', b: 'boat_ms', kind: 'walk' },
+  { a: 'ballroom', b: 'boat_mp', kind: 'walk' },
+  { a: 'promenade', b: 'boat_as', kind: 'walk' },
+  { a: 'promenade', b: 'boat_ap', kind: 'walk' },
+  // Boat Deck sections next to each other are one step apart; it wraps round the stern, not the bow.
+  { a: 'boat_fs', b: 'boat_ms', kind: 'walk' },
+  { a: 'boat_ms', b: 'boat_as', kind: 'walk' },
+  { a: 'boat_as', b: 'boat_ap', kind: 'walk' },
+  { a: 'boat_ap', b: 'boat_mp', kind: 'walk' },
+  { a: 'boat_mp', b: 'boat_fp', kind: 'walk' },
+  // Main Deck: the Purser's Office is a dead end off the Smoking Room; the Library has no door into it.
   { a: 'bridge', b: 'library', kind: 'walk' },
   { a: 'library', b: 'smoking', kind: 'walk' },
   { a: 'smoking', b: 'pursers', kind: 'walk' },
-  { a: 'crew', b: 'galley', kind: 'walk' },
+  // Lower Deck: the Engine Room is the hub.
+  { a: 'crew', b: 'engine', kind: 'walk' },
   { a: 'galley', b: 'engine', kind: 'walk' },
   { a: 'engine', b: 'cargo', kind: 'walk' },
   // Fore stairs: one deck per flight
   { a: 'ballroom', b: 'library', kind: 'stairs' },
   { a: 'library', b: 'galley', kind: 'stairs' },
   // Aft stairs
-  { a: 'boatdeck', b: 'pursers', kind: 'stairs' },
-  { a: 'pursers', b: 'cargo', kind: 'stairs' },
+  { a: 'boat_ap', b: 'smoking', kind: 'stairs' },
+  { a: 'smoking', b: 'cargo', kind: 'stairs' },
   // Lift: any other deck in one ride
   { a: 'suite', b: 'bridge', kind: 'lift' },
   { a: 'bridge', b: 'crew', kind: 'lift' },
@@ -107,7 +128,7 @@ export const SUSPECTS: Suspect[] = [
   { id: 'orourke', name: "Patrick O'Rourke", title: 'Engineer', start: 'engine', bio: "Talks to the boilers like old friends and swears they hum shanties back to him.", color: '#3a7d44', age: 'senior', sex: ['male'], role: 'crew' },
   { id: 'hale', name: 'Winifred Hale', title: "Purser's Assistant", start: 'pursers', bio: "Counts every penny twice, then once more for luck. She keeps a spare key to the safe. Hmm.", color: '#e0b020', age: 'adult', sex: ['female'], role: 'crew' },
   { id: 'mulligan', name: 'Eddie Mulligan', title: 'Stowaway', start: 'cargo', bio: "Snuck aboard in a crate of oranges and still smells a bit zesty. Off to strike it rich!", color: '#7a6a58', age: 'kid', sex: ['male'], role: 'passenger' },
-  { id: 'clementine', name: 'Clementine Ashworth', title: "The Duchess's Granddaughter", start: 'boatdeck', bio: "Supposed to be in bed by nine. Somehow always wide awake when anything exciting happens.", color: '#e48fa0', age: 'kid', sex: ['female'], role: 'passenger' },
+  { id: 'clementine', name: 'Clementine Ashworth', title: "The Duchess's Granddaughter", start: 'boat_as', bio: "Supposed to be in bed by nine. Somehow always wide awake when anything exciting happens.", color: '#e48fa0', age: 'kid', sex: ['female'], role: 'passenger' },
   { id: 'pickering', name: 'Daisy Pickering', title: 'Bellgirl', start: 'crew', bio: "Fastest bellgirl on the seas. She delivers messages, and gossip even faster.", color: '#7a4a2a', age: 'kid', sex: ['female'], role: 'crew' },
   { id: 'cobb', name: 'Freddie Cobb', title: 'Bellboy', start: 'galley', bio: "Shines shoes, juggles trays and practises his salute. Someday he'll be Captain Cobb!", color: '#c0652f', age: 'kid', sex: ['male'], role: 'crew' },
   { id: 'kingsley', name: 'Jasper Kingsley', title: 'Society Reporter', start: 'smoking', bio: "Society reporter with a notebook full of secrets. A juicy scandal would make his year.", color: '#8c6a48', age: 'adult', sex: ['male'], role: 'passenger' },
